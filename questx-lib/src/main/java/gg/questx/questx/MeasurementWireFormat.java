@@ -1,7 +1,7 @@
 /*
-* QUESTNAV
-  https://github.com/QuestNav
-* Copyright (C) 2026 QuestNav
+* QUESTX
+  https://github.com/AadiJo/questx
+* Copyright (C) 2026 QuestX
 *
 * This program is free software: you can redistribute it and/or modify
 * it under the terms of the MIT License as published.
