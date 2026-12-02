@@ -16,7 +16,8 @@ namespace QuestX.Camera
         /// <see cref="PassthroughCameraAccess.CameraIntrinsics.SensorResolution"/> and the lens
         /// pose are kept.
         /// </summary>
-        /// <returns>False if a resolution or focal length is not positive.</returns>
+        /// <returns>False if a resolution or focal length is not positive, or a value is not
+        /// finite.</returns>
         public static bool TryFromSensor(
             PassthroughCameraAccess.CameraIntrinsics sensor,
             Vector2Int imageResolution,
@@ -30,8 +31,10 @@ namespace QuestX.Camera
                 || sensorResolution.y <= 0
                 || imageResolution.x <= 0
                 || imageResolution.y <= 0
-                || sensor.FocalLength.x <= 0
-                || sensor.FocalLength.y <= 0
+                || !(sensor.FocalLength.x > 0 && float.IsFinite(sensor.FocalLength.x))
+                || !(sensor.FocalLength.y > 0 && float.IsFinite(sensor.FocalLength.y))
+                || !float.IsFinite(sensor.PrincipalPoint.x)
+                || !float.IsFinite(sensor.PrincipalPoint.y)
             )
             {
                 return false;

@@ -46,6 +46,8 @@ internal static class IntrinsicsChecks
             ((0, 480), (1280, 1280), 868.5f),
             ((640, 480), (0, 1280), 868.5f),
             ((640, 480), (1280, 1280), 0f),
+            ((640, 480), (1280, 1280), float.NaN),
+            ((640, 480), (1280, 1280), float.PositiveInfinity),
         })
         {
             var bad = sensor;
@@ -55,6 +57,11 @@ internal static class IntrinsicsChecks
                 throw new Exception($"accepted unusable intrinsics {image} {sensorSize} {focal}");
             assertions++;
         }
+        var nanCenter = sensor;
+        nanCenter.PrincipalPoint = (float.NaN, 631.5f);
+        if (ImageIntrinsics.TryFromSensor(nanCenter, (640, 480), out _))
+            throw new Exception("accepted a NaN principal point");
+        assertions++;
         return assertions;
     }
 }
