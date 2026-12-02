@@ -19,8 +19,8 @@ export const VendorDepCodeBlock = () => {
 
 This page walks through the entire QuestX setup from unboxing to a working robot integration. Each step links to a detailed page if you need more information.
 
-:::tip Recommended: Use the QuestX Setup Page
-The [QuestX Setup Page](https://setup.questx.gg/) automates headset configuration and app installation over USB. This is more reliable and consistent than configuring everything manually. **We strongly recommend using the setup page for step 3 below.**
+:::note
+QuestX has no published releases yet. Build the APK from source ([Development Setup](../development/development-setup)). See step 7 for the vendor library.
 :::
 
 ## What You'll Need
@@ -57,7 +57,11 @@ See [Headset Setup](./device-setup) for the full procedure.
 
 ### 3. Configure the headset and install QuestX
 
-Visit [setup.questx.gg](https://setup.questx.gg/) and connect your Quest via USB. The setup page automatically applies all required settings (Wi-Fi, Bluetooth, Guardian, power options, etc.) and installs both the QuestX app and the [QuestX KeepAwake](https://github.com/QuestX/QuestXKeepAwake) companion app, which prevents the headset from sleeping during operation.
+1. Connect the Quest to your computer over USB and open QuestNav's setup page, [setup.questnav.gg](https://setup.questnav.gg/). It applies the required headset settings (Wi-Fi, Bluetooth, Guardian, power) and installs the [QuestNav KeepAwake](https://github.com/QuestNav/QuestNavKeepAwake) companion app, which keeps the headset from sleeping.
+2. The setup page also installs QuestNav. QuestNav serves its web interface on the same port as QuestX (5801), so remove it: `adb uninstall gg.QuestNav.QuestNav`.
+3. Install the QuestX APK you built: `adb install <path-to-apk>`.
+
+To apply the settings by hand instead, see [Manual Headset Setup](../development/manual-setup).
 
 ### 4. Set your team number
 
@@ -90,6 +94,10 @@ See [Wiring](./wiring) for cable selection, power details, and the trade-offs be
 In VS Code, press `Ctrl+Shift+P` (`Cmd+Shift+P` on macOS), select **WPILib: Manage Vendor Libraries > Install new libraries (online)**, and paste:
 
 <VendorDepCodeBlock />
+
+:::caution
+The `maven.questx.gg` host in this URL is not live yet. Online installation will not work until QuestX publishes QuestXLib.
+:::
 
 See [Robot Code Setup](./robot-code) for command-line and manual installation methods.
 
@@ -135,7 +143,7 @@ Set where the headset sits on the robot in the web interface (`http://<Quest IP>
 See [Robot Code Setup](./robot-code) for the full integration guide.
 
 :::tip Want a fully wired-up example?
-The [QuestX Robot Sim Example](https://github.com/juchong/QuestX-Robot-Sim-Example) is a complete WPILib project that drops all of the above into a working subsystem with pose-estimator fusion, callbacks, and AdvantageScope telemetry. It runs in the desktop simulator without hardware.
+QuestNav's [Robot Sim Example](https://github.com/juchong/QuestNav-Robot-Sim-Example) shows the same pattern in a complete WPILib project with pose-estimator fusion, callbacks, and AdvantageScope telemetry. It is written against QuestNavLib (`gg.questnav`), not QuestXLib, so it does not run against QuestX unchanged.
 :::
 
 ### 9. Deploy and verify
@@ -143,7 +151,7 @@ The [QuestX Robot Sim Example](https://github.com/juchong/QuestX-Robot-Sim-Examp
 1. Deploy your robot code
 2. Open [AdvantageScope](https://docs.wpilib.org/en/stable/docs/software/dashboards/advantagescope.html) or the WPILib simulation GUI
 3. Look for the `QuestX` table in NetworkTables
-4. Verify that `QuestX/Connected` = `true` and `QuestX/Tracking` = `true`
+4. Verify that `/QuestX/v2/vio` is updating and `/QuestX/telemetry/vio/isTracking` is `true`. In robot code, `isConnected()` and `isTracking()` report the same.
 
 ---
 

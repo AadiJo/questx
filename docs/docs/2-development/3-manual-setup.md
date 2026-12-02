@@ -4,10 +4,10 @@ title: Manual Headset Setup
 # Manual Headset Setup
 
 :::warning
-This guide is for development and edge-case scenarios where the [QuestX Setup Page](https://setup.questx.gg/) cannot be used (for example, no internet access on the setup machine, scripted/automated deployment, or debugging the underlying configuration). For normal team setup, **use the QuestX Setup Page** — it is faster, less error-prone, and stays current with the supported configuration. The procedure below is preserved for reference and is not actively supported.
+This guide is for cases where QuestNav's [setup page](https://setup.questnav.gg/) cannot be used, for example with no internet access on the setup machine, scripted deployment, or when debugging the underlying configuration. The setup page applies the same settings and is less error-prone. The procedure below is kept for reference.
 :::
 
-This page documents how to manually configure a Quest headset for QuestX and install the app without the QuestX Setup Page. You should already have Developer Mode enabled — see [Headset Setup → Enable Developer Mode](../getting-started/device-setup#enable-developer-mode).
+This page documents how to configure a Quest headset for QuestX by hand and install the app. You should already have Developer Mode enabled — see [Headset Setup → Enable Developer Mode](../getting-started/device-setup#enable-developer-mode).
 
 The procedure has two phases: configure the headset's system settings, then install the QuestX APK.
 
@@ -89,20 +89,17 @@ Meta occasionally releases Quest updates that may reset some of these settings. 
 
 ## Phase 2: Installing QuestX {#installing-questx}
 
-QuestX is distributed as an APK file. Use one of the methods below to install it without the QuestX Setup Page.
+QuestX is installed as an APK file. QuestX has no published releases, so build the APK first ([Development Setup](./development-setup#building-the-project)). Then install it with one of the methods below.
 
 ### Method 1: ADB (Android Debug Bridge)
 
 1. Connect the Quest to your computer with a USB cable
 2. Authorize USB debugging when prompted on the Quest (select "Always allow from this computer")
-3. Download the latest APK from the [QuestX GitHub Releases page](https://github.com/QuestX/QuestX/releases)
-4. Open a terminal where the APK is saved and run:
+3. Open a terminal where the APK is saved and run:
 
    ```
-   adb install QuestX_vX.X.X.apk
+   adb install <path-to-apk>
    ```
-
-   Replace `X.X.X` with the version number of the file you downloaded.
 
 ### Method 2: Meta Quest Developer Hub (MQDH)
 
@@ -171,5 +168,5 @@ Auto-start saves time during competition setup and ensures QuestX is running aft
 - **App crashes on launch**: Check for adequate storage on the Quest, reinstall the app, or reboot the headset.
 
 :::note
-If you compiled QuestX from source (not the official release APK), the Unity project must have the **Development Build** flag enabled or the app will crash immediately at launch. Teams using the official APK from the GitHub Releases page do not need to worry about this.
+The Unity build must have the **Development Build** flag enabled or the app crashes immediately at launch.
 :::

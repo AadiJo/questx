@@ -3,7 +3,7 @@ title: Troubleshooting
 ---
 # Troubleshooting
 
-This guide covers common issues you might encounter when setting up and using QuestX, along with their solutions. If you experience problems not covered here, please reach out on the [QuestX Discord server](https://discord.gg/CsRjKfn8Xa).
+This guide covers common issues you might encounter when setting up and using QuestX, along with their solutions. If your problem is not covered here, open an issue in the [QuestX issue tracker](https://github.com/AadiJo/questx/issues).
 
 ## Connection Issues
 
@@ -17,7 +17,7 @@ This guide covers common issues you might encounter when setting up and using Qu
 1. **Confirm Wi-Fi is disabled on the headset**
     - With Wi-Fi enabled, the Quest may route NetworkTables traffic over the Wi-Fi interface instead of the Ethernet adapter. The behaviour is inconsistent and can change between sessions, so the only reliable fix is to disable Wi-Fi entirely.
     - Check via `Settings → Wi-Fi` on the headset, or run `adb shell svc wifi disable`
-    - The [QuestX Setup Page](https://setup.questx.gg/) disables Wi-Fi automatically; if you set up the headset by hand, verify this is off
+    - QuestNav's [setup page](https://setup.questnav.gg/) disables Wi-Fi; if you set up the headset by hand, verify this is off
 
 2. **Check Ethernet Adapter Compatibility**
     - Verify your adapter is on the [supported list](./adapters)
@@ -252,17 +252,17 @@ Re-enable version checking before competition. Mismatched versions can cause sub
     - Include these logs when reporting the issue
 
 2. **Try a clean reinstall**
-    - Uninstall QuestX, reboot the headset, then install the latest APK
-    - Confirm you're installing the official release rather than a self-built APK
+    - Uninstall QuestX, reboot the headset, then reinstall the APK
+    - Confirm the APK was built with **Development Build** enabled (see the note below)
 
 3. **Check the Quest OS version**
     - A recent Quest OS update may have introduced an incompatibility — note the headset's OS version when reporting
 
 4. **Contact us**
-    - On the [QuestX Discord](https://discord.gg/CsRjKfn8Xa), include the logs from step 1, your Quest model and OS version, and the QuestX APK version
+    - In the [QuestX issue tracker](https://github.com/AadiJo/questx/issues), include the logs from step 1, your Quest model and OS version, and the QuestX version
 
 :::note
-If you compiled QuestX from source (not the official release APK), the Unity project must have the **Development Build** flag enabled or the app will crash immediately at launch. Teams using the official APK from the GitHub Releases page do not need to worry about this.
+QuestX APKs are built from source. The Unity build must have the **Development Build** flag enabled or the app crashes immediately at launch.
 :::
 
 ### Black Screen or App Freezing
@@ -276,9 +276,9 @@ If you compiled QuestX from source (not the official release APK), the Unity pro
     - Open `http://<Quest IP>:5801/api/status` from another device. If it returns valid JSON, the app is still running and the issue is a display or proximity-sensor state, not a crash.
     - If the endpoint times out, treat the issue as an [App Crash](#app-crashes).
 
-2. **Verify QuestX KeepAwake is installed and running**
-    - The [QuestX KeepAwake](https://github.com/QuestX/QuestXKeepAwake) companion app prevents the Quest from sleeping during operation. Without it, the Quest 3 / 3S sleep aggressively when the IMU is stationary or the proximity sensor doesn't detect a wearer — Android's standard `screen_off_timeout` and `stay_on_while_plugged_in` settings cannot override this on Quest hardware.
-    - The [QuestX Setup Page](https://setup.questx.gg/) installs and starts KeepAwake automatically. If you set up the headset by hand, follow the install steps in the [KeepAwake repository](https://github.com/QuestX/QuestXKeepAwake) and reboot. The service auto-starts on boot.
+2. **Verify QuestNav KeepAwake is installed and running**
+    - The [QuestNav KeepAwake](https://github.com/QuestNav/QuestNavKeepAwake) companion app prevents the Quest from sleeping during operation. Without it, the Quest 3 / 3S sleep aggressively when the IMU is stationary or the proximity sensor doesn't detect a wearer — Android's standard `screen_off_timeout` and `stay_on_while_plugged_in` settings cannot override this on Quest hardware.
+    - QuestNav's [setup page](https://setup.questnav.gg/) installs and starts KeepAwake. If you set up the headset by hand, follow the install steps in the [KeepAwake repository](https://github.com/QuestNav/QuestNavKeepAwake) and reboot. The service starts on boot.
 
 3. **Wake the display**
     - The Quest's display can blank when the proximity sensor doesn't detect a wearer. Briefly cover and uncover the proximity sensor near the bridge of the headset to wake the display.
@@ -395,12 +395,8 @@ This usually indicates an incompatible Ethernet adapter. Refer to the [Adapters]
 When functioning properly:
 
 - `http://<Quest IP>:5801/api/status` returns `isTracking: true` and `networkConnected: true`
-- The `QuestX` table appears in NetworkTables with `QuestX/Connected = true` and `QuestX/Tracking = true`
-- Pose data updates smoothly at the headset's tracking framerate (around 72–120 Hz depending on the Quest model)
-
-:::tip Compare against a known-good baseline
-If you suspect your integration code is the problem, deploy the [QuestX Robot Sim Example](https://github.com/juchong/QuestX-Robot-Sim-Example) (or run it in the WPILib simulator) against the same headset. If it connects and tracks correctly, the issue is in your robot project rather than the Quest or network.
-:::
+- `/QuestX/v2/vio` is updating and `/QuestX/telemetry/vio/isTracking` is `true`
+- `/QuestX/v2/vio` updates at about 120 Hz
 
 ## Getting More Help
 
@@ -408,7 +404,7 @@ If you've tried the solutions above and are still experiencing issues:
 
 1. Take a video of the problem if possible
 2. Gather log files from both QuestX and robot
-3. Post details on the [QuestX Discord](https://discord.gg/CsRjKfn8Xa)
+3. Open an issue in the [QuestX issue tracker](https://github.com/AadiJo/questx/issues)
 4. Include your Quest model, robot controller, and QuestX version
 
 :::tip
