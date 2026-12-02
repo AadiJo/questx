@@ -15,6 +15,7 @@
     <Compile Include="../../unity/Assets/QuestX/AprilTag/AprilTagAmbiguity.cs" Link="Production/AprilTagAmbiguity.cs" />
     <Compile Include="../../unity/Assets/QuestX/AprilTag/AprilTagCovariance.cs" Link="Production/AprilTagCovariance.cs" />
     <Compile Include="../../unity/Assets/QuestX/AprilTag/PoseCovariance.cs" Link="Production/PoseCovariance.cs" />
+    <Compile Include="../../unity/Assets/QuestX/Camera/ImageIntrinsics.cs" Link="Production/ImageIntrinsics.cs" />
     <Compile Include="../../unity/Assets/QuestX/Native/PoseLib/PoseLibSolver.cs" Link="Production/PoseLibSolver.cs" />
     <Compile Include="../../unity/Assets/QuestX/Native/PoseLib/PoseLibResult.cs" Link="Production/PoseLibResult.cs" />
     <Compile Include="../../unity/Assets/QuestX/Native/AprilTag/TagDetection.cs" Link="Production/TagDetection.cs" />

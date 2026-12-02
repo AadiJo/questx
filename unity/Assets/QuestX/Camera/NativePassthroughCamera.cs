@@ -85,6 +85,7 @@ namespace QuestX.Camera
                 }
             }
 
+            var intrinsics = ComputeIntrinsics(info, resolution);
             int started;
             fixed (byte* id = idBytes)
             {
@@ -96,62 +97,48 @@ namespace QuestX.Camera
                     $"Camera {cameraId} failed to start at {resolution.x}x{resolution.y} {fps} fps (status {started})"
                 );
             }
-            return new NativePassthroughCamera(
-                cameraId,
-                resolution,
-                fps,
-                ComputeIntrinsics(info, resolution)
-            )
+            return new NativePassthroughCamera(cameraId, resolution, fps, intrinsics)
             {
                 running = true,
             };
         }
 
         /// <summary>
-        /// Scales the sensor calibration to an output resolution the way the camera produces it:
-        /// a centered crop of the active array to the output's aspect ratio, then a uniform scale.
-        /// The lens pose uses MRUK's conversion from Camera2's to Unity's axes.
+        /// Scales the active-array calibration to the output resolution. The lens pose uses MRUK's
+        /// conversion from Camera2's to Unity's axes.
         /// </summary>
         private static PassthroughCameraAccess.CameraIntrinsics ComputeIntrinsics(
             QxCameraInfo info,
             Vector2Int resolution
         )
         {
-            double sensorW = info.active_width > 0 ? info.active_width : resolution.x;
-            double sensorH = info.active_height > 0 ? info.active_height : resolution.y;
-            double scaleX = resolution.x / sensorW;
-            double scaleY = resolution.y / sensorH;
-            double max = Math.Max(scaleX, scaleY);
-            scaleX /= max;
-            scaleY /= max;
-            double cropX = sensorW * (1 - scaleX) * 0.5;
-            double cropY = sensorH * (1 - scaleY) * 0.5;
-            double toOutputX = resolution.x / (sensorW * scaleX);
-            double toOutputY = resolution.y / (sensorH * scaleY);
-
             var t = new Vector3(
                 info.pose_translation[0],
                 info.pose_translation[1],
                 info.pose_translation[2]
             );
             var r = info.pose_rotation;
-            return new PassthroughCameraAccess.CameraIntrinsics
+            var sensor = new PassthroughCameraAccess.CameraIntrinsics
             {
-                FocalLength = new Vector2(
-                    (float)(info.intrinsics[0] * toOutputX),
-                    (float)(info.intrinsics[1] * toOutputY)
+                FocalLength = new Vector2(info.intrinsics[0], info.intrinsics[1]),
+                PrincipalPoint = new Vector2(info.intrinsics[2], info.intrinsics[3]),
+                SensorResolution = new Vector2Int(
+                    info.active_width > 0 ? info.active_width : resolution.x,
+                    info.active_height > 0 ? info.active_height : resolution.y
                 ),
-                PrincipalPoint = new Vector2(
-                    (float)((info.intrinsics[2] - cropX) * toOutputX),
-                    (float)((info.intrinsics[3] - cropY) * toOutputY)
-                ),
-                SensorResolution = new Vector2Int((int)sensorW, (int)sensorH),
                 LensOffset = new Pose(
                     new Vector3(t.x, t.y, -t.z),
                     Quaternion.Inverse(new Quaternion(-r[0], -r[1], r[2], r[3]))
                         * Quaternion.Euler(180, 0, 0)
                 ),
             };
+            if (!ImageIntrinsics.TryFromSensor(sensor, resolution, out var image))
+            {
+                throw new InvalidOperationException(
+                    $"Camera reported unusable intrinsics for {resolution.x}x{resolution.y}"
+                );
+            }
+            return image;
         }
 
         /// <summary>

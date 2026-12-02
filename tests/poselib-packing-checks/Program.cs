@@ -22,7 +22,8 @@ var intrinsics = new PassthroughCameraAccess.CameraIntrinsics
 {
     FocalLength = (880, 890), PrincipalPoint = (640, 630), SensorResolution = (1280, 1280),
 };
-var solver = new PoseLibSolver(layout, intrinsics);
+var solver = new PoseLibSolver(layout);
+solver.RefreshIntrinsics(intrinsics, 1280, 1280);
 TagDetection Detection(int id, double start) => new(id, 0, 50, default,
     new Point2D(start, start + 1), new Point2D(start + 2, start + 3),
     new Point2D(start + 4, start + 5), new Point2D(start + 6, start + 7));
@@ -114,12 +115,15 @@ Check(allRejected.AcceptedTagIndices.Count == 0 && allRejected.Covariance == nul
 
 intrinsics.FocalLength = (900, 910);
 intrinsics.PrincipalPoint = (320, 310);
-intrinsics.SensorResolution = (640, 640);
-solver.RefreshIntrinsics(intrinsics);
+intrinsics.SensorResolution = (1280, 1280);
+solver.RefreshIntrinsics(intrinsics, 640, 640);
 PoseLibNatives.Status = 1;
 solver.PoseLibSolve(detections);
 Check(PoseLibNatives.CameraParams.SequenceEqual(new double[] { 900, 910, 320, 310 })
-    && PoseLibNatives.Width == 640 && PoseLibNatives.Height == 640, "refresh still uses new intrinsics/resolution");
+    && PoseLibNatives.Width == 640 && PoseLibNatives.Height == 640, "refresh uses the new intrinsics and image size, not the sensor size");
 
+Check(new PoseLibSolver(layout).PoseLibSolve(detections) == null, "no solve before intrinsics are set");
+
+assertions += IntrinsicsChecks.Run();
 assertions += await LayoutChecks.Run();
 Console.WriteLine($"PoseLib packing checks: {assertions} assertions passed.");

@@ -2,16 +2,31 @@ using System.Collections.Generic;
 
 // Only platform and native-call boundaries are replaced. Layout, packing, geometry,
 // quality, covariance and result conversion all compile from the production sources.
-namespace UnityEngine { }
+namespace UnityEngine
+{
+    public struct Vector2
+    {
+        public float x, y;
+        public Vector2(float x, float y) { this.x = x; this.y = y; }
+        public static implicit operator Vector2((float x, float y) v) => new(v.x, v.y);
+    }
+    public struct Vector2Int
+    {
+        public int x, y;
+        public Vector2Int(int x, int y) { this.x = x; this.y = y; }
+        public static implicit operator Vector2Int((int x, int y) v) => new(v.x, v.y);
+    }
+}
 namespace QuestX.Camera { }
 namespace Meta.XR
 {
+    using UnityEngine;
     public class PassthroughCameraAccess
     {
         public struct CameraIntrinsics
         {
-            public (float x, float y) FocalLength, PrincipalPoint;
-            public (int x, int y) SensorResolution;
+            public Vector2 FocalLength, PrincipalPoint;
+            public Vector2Int SensorResolution;
         }
     }
 }

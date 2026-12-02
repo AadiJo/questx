@@ -132,10 +132,11 @@ poselib_estimate_absolute_pose_simple(
 )
 ```
 
-**Camera intrinsics** come from `PassthroughCameraAccess.Intrinsics`:
-- Focal length: `Intrinsics.FocalLength` (fx, fy)
-- Principal point: `Intrinsics.PrincipalPoint` (cx, cy)
-- Image dimensions: `Intrinsics.SensorResolution` (not `RequestedResolution` — they may differ if the capture resolution is downscaled)
+**Camera intrinsics** are in the pixel space of the detected image. Both camera paths report
+sensor-space calibration (`PassthroughCameraAccess.Intrinsics`, or the Camera2 active array on the
+native path); `ImageIntrinsics.TryFromSensor` crops the sensor to the image's aspect ratio around
+its center and scales it to the image size, as Meta's `CalcSensorCropRegion` does. PoseLib gets the
+image width and height, not `SensorResolution`.
 
 ### Memory Management
 

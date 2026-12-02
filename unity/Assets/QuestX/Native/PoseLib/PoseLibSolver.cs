@@ -20,23 +20,16 @@ namespace QuestX.Native.PoseLib
         /// </summary>
         private const double RansacThresholdPixels = 12;
 
-        // Cached camera intrinsics. These MUST be refreshed via RefreshIntrinsics()
-        // whenever the camera resolution changes (the Meta SDK exposes intrinsics
-        // per-resolution: focal length, principal point, and sensor resolution all
-        // change when RequestedResolution changes). Solving with stale intrinsics
-        // produces a pose that's silently wrong by 5-50 cm.
+        // Pinhole intrinsics in the pixel space of the detected image. Set by RefreshIntrinsics
+        // before the first solve and whenever the capture resolution changes.
         private double[] intrinsicsArray;
         private int resolutionX;
         private int resolutionY;
         private readonly AprilTagFieldLayout fieldLayout;
 
-        public PoseLibSolver(
-            AprilTagFieldLayout fieldLayout,
-            PassthroughCameraAccess.CameraIntrinsics intrinsics
-        )
+        public PoseLibSolver(AprilTagFieldLayout fieldLayout)
         {
             this.fieldLayout = fieldLayout;
-            RefreshIntrinsics(intrinsics);
         }
 
         /// <summary>
@@ -45,11 +38,15 @@ namespace QuestX.Native.PoseLib
         public IReadOnlyList<double> Intrinsics => intrinsicsArray;
 
         /// <summary>
-        /// Updates the cached camera intrinsics. Called from
-        /// <c>AprilTagManager.OnAprilTagDetectorModeChanged</c> after the camera arbiter
-        /// has applied a new resolution. The next solve uses the refreshed values.
+        /// Sets the intrinsics for images of <paramref name="imageWidth"/> by
+        /// <paramref name="imageHeight"/> pixels. <paramref name="intrinsics"/> must already be in
+        /// that image's pixel space (see <c>ImageIntrinsics.TryFromSensor</c>).
         /// </summary>
-        public void RefreshIntrinsics(PassthroughCameraAccess.CameraIntrinsics intrinsics)
+        public void RefreshIntrinsics(
+            PassthroughCameraAccess.CameraIntrinsics intrinsics,
+            int imageWidth,
+            int imageHeight
+        )
         {
             intrinsicsArray = new double[]
             {
@@ -58,8 +55,8 @@ namespace QuestX.Native.PoseLib
                 intrinsics.PrincipalPoint.x,
                 intrinsics.PrincipalPoint.y,
             };
-            resolutionX = intrinsics.SensorResolution.x;
-            resolutionY = intrinsics.SensorResolution.y;
+            resolutionX = imageWidth;
+            resolutionY = imageHeight;
         }
 
         public PoseLibResult PoseLibSolve(AprilTagDetectionResults detections)
@@ -82,7 +79,7 @@ namespace QuestX.Native.PoseLib
         public PoseLibResult PoseLibSolve(IReadOnlyList<TagDetection> detections)
         {
             int count = detections?.Count ?? 0;
-            if (count == 0)
+            if (count == 0 || intrinsicsArray == null)
             {
                 return null;
             }

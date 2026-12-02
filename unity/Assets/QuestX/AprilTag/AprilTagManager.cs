@@ -267,7 +267,7 @@ namespace QuestX.QuestX.AprilTag
             this.configManager = configManager;
             this.aprilTagFieldLayout = aprilTagFieldLayout;
             this.coroutineHost = coroutineHost;
-            poseLibSolver = new PoseLibSolver(aprilTagFieldLayout, cameraAccess.Intrinsics);
+            poseLibSolver = new PoseLibSolver(aprilTagFieldLayout);
             captureOverridePath = Path.Combine(
                 Application.persistentDataPath,
                 "capture-backend.txt"
@@ -411,9 +411,19 @@ namespace QuestX.QuestX.AprilTag
                     return false;
                 }
 
-                // The worker applies these to PoseLib before solving the next frame that
-                // carries this version.
-                cachedIntrinsics = cameraAccess.Intrinsics;
+                // Meta reports sensor-space intrinsics; tag corners are in image pixels. The
+                // worker applies these to PoseLib before solving the next frame that carries
+                // this version.
+                if (
+                    !ImageIntrinsics.TryFromSensor(
+                        cameraAccess.Intrinsics,
+                        new Vector2Int(targetWidth, targetHeight),
+                        out cachedIntrinsics
+                    )
+                )
+                {
+                    return false;
+                }
                 cachedIntrinsicsVersion++;
                 cachedIntrinsicsResolution = new Vector2Int(targetWidth, targetHeight);
                 intrinsicsStale = false;
@@ -1264,7 +1274,7 @@ namespace QuestX.QuestX.AprilTag
             }
             if (slot.IntrinsicsVersion != appliedIntrinsicsVersion)
             {
-                poseLibSolver.RefreshIntrinsics(slot.Intrinsics);
+                poseLibSolver.RefreshIntrinsics(slot.Intrinsics, slot.Width, slot.Height);
                 appliedIntrinsicsVersion = slot.IntrinsicsVersion;
             }
 
