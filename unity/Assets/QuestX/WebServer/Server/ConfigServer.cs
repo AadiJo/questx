@@ -669,6 +669,22 @@ namespace QuestX.WebServer.Server
         private string ValidateConfigUpdate(ConfigUpdateRequest request)
         {
             if (
+                request.TeamNumber.HasValue
+                && !ConfigManager.IsValidTeamNumber(request.TeamNumber.Value)
+            )
+            {
+                return $"Team number {request.TeamNumber.Value} is not valid.";
+            }
+            // A blank override is still ignored rather than rejected; clearing it means
+            // setting a team number.
+            if (
+                !string.IsNullOrEmpty(request.debugIpOverride)
+                && !ConfigManager.IsValidIPAddress(request.debugIpOverride)
+            )
+            {
+                return $"Debug IP override '{request.debugIpOverride}' is not an IPv4 address.";
+            }
+            if (
                 request.CameraOrientation.HasValue
                 && !CameraOrientationMath.IsValid(request.CameraOrientation.Value)
             )

@@ -646,8 +646,10 @@ namespace QuestX.Config
             var config = await GetAprilTagConfigAsync();
             var ignoredIds = await GetAprilTagIgnoredIdsAsync();
 
+            // Only TRADITIONAL is implemented; read any other stored mode as TRADITIONAL so the
+            // web UI can save detector changes again.
             return new AprilTagDetectorMode(
-                (AprilTagDetectorMode.DetectionMode)config.AprilTagDetectorMode,
+                AprilTagDetectorMode.DetectionMode.TRADITIONAL,
                 config.AprilTagDetectorWidth,
                 config.AprilTagDetectorHeight,
                 config.AprilTagDetectorFramerate,
@@ -1201,7 +1203,7 @@ namespace QuestX.Config
         /// <returns>
         /// True if the string is a valid IPv4 address.
         /// </returns>
-        private bool IsValidIPAddress(string ipString)
+        public static bool IsValidIPAddress(string ipString)
         {
             if (string.IsNullOrEmpty(ipString))
                 return false;
@@ -1227,7 +1229,7 @@ namespace QuestX.Config
         /// </summary>
         /// <param name="teamNumber">The team number to check</param>
         /// <returns>Whether a team number is valid or not</returns>
-        private bool IsValidTeamNumber(int teamNumber)
+        public static bool IsValidTeamNumber(int teamNumber)
         {
             return teamNumber
                 is >= QuestXConstants.Network.MIN_TEAM_NUMBER

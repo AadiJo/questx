@@ -732,13 +732,6 @@ namespace QuestX.QuestX.AprilTag
         {
             Overlay.Clear();
             Scene.Clear();
-            if (configuration.Mode != Config.Config.AprilTagDetectorMode.DetectionMode.TRADITIONAL)
-            {
-                QueuedLogger.LogError(
-                    $"AprilTag detection mode {configuration.Mode} is not implemented; using TRADITIONAL."
-                );
-            }
-
             // Cache the requested resolution so OnEnableAprilTagDetectorChanged(true)
             // can re-reserve at the right size, and so we can detect FPS-only changes
             // below to skip an unnecessary camera bounce.
