@@ -9,7 +9,7 @@ using QuestX.QuestX.Geometry;
 /// <summary>Checks the v3 and v4 AprilTag arrays and Limelight raw fiducials; exports Java fixtures.</summary>
 static class WireChecks
 {
-    // Same v3 values as QuestX.Editor.CI.MeasurementWireFixtures. The CLI also exports v4.
+    // Synthetic v3 fixture values; --export-fixtures also writes v4.
     static readonly Pose3d FixturePose = new Pose3d(
         1.25, -2.5, 0.75, new Rotation3d(0.12, 0.3, 0.6));
 
