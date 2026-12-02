@@ -141,9 +141,6 @@ export interface AprilTagDetectorMode {
   // persists it but the running app keeps using the previously-loaded layout. The UI
   // surfaces the restart-required state with an inline banner + restart button.
   fieldLayoutFile: string
-  // Legacy Quest-fusion settings retained only for configuration downgrade compatibility.
-  confidencePreset?: number
-  noiseScale?: number
   // Tag detector backend: 0 = Napa (default), 1 = libapriltag. Switches on the next frame.
   detector?: number
 }

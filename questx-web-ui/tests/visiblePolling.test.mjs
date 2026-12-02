@@ -439,6 +439,7 @@ test('SceneViewer pauses RAF, resumes one loop, resizes and retains orbit state 
     three: { ...THREE, WebGLRenderer },
     'three/examples/jsm/controls/OrbitControls.js': { OrbitControls },
     './aprilTag36h11': { TAG_CELLS: 10 },
+    './dispose': compile(await read('three/dispose.ts'), {}),
     './fieldModels': {},
     './mountMath': mountMath,
     './robotModel': { RobotModel: THREE.Group },

@@ -209,7 +209,7 @@ let statusTimer: ReturnType<typeof setInterval> | undefined
 async function scheduleNextCheck(manual = false) {
   clearTimeout(connectionTimer)
   const connected = await checkConnection(manual)
-  if (connected) await configStore.loadConfig(false)
+  if (connected) await configStore.loadConfig()
   connectionTimer = setTimeout(scheduleNextCheck, connected ? 3000 : getReconnectDelay())
 }
 
