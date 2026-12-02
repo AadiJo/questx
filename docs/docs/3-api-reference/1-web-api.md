@@ -1,388 +1,227 @@
-# QuestX ConfigServer Web API
+---
+title: Web API
+---
 
-This document describes the HTTP endpoints exposed by ConfigServer for QuestX. It includes the path to each endpoint, supported methods, parameters, request/response formats, and response codes.
+# Web API
 
-# Overview
-- Base URL: `http://<device-ip>:<port>/`
-  - Default port is 5801 and is configurable via WebServerConstants.serverPort.
-- Content Type: application/json for all /api endpoints, unless otherwise noted.
-- CORS: When WebServerConstants.enableCORSDevMode is true, the server sets `Access-Control-Allow-Origin: *` and supports preflight with `OPTIONS` (responds 200).
-- Errors: Unhandled exceptions return HTTP 500 with a JSON body `{ "success": false, "message": "..." }`.
+The headset serves the web dashboard and a JSON API on port 5801: `http://<quest-ip>:5801/`. The routes are in [`ConfigServer.cs`](https://github.com/AadiJo/questx/blob/main/unity/Assets/QuestX/WebServer/Server/ConfigServer.cs) and the request and response models in [`ConfigModel.cs`](https://github.com/AadiJo/questx/blob/main/unity/Assets/QuestX/WebServer/Models/ConfigModel.cs).
 
-## Common Models
-- SimpleResponse
-  - success: `boolean`
-  - message: `string`
+- `/api/*` returns JSON unless noted.
+- Responses include `Access-Control-Allow-Origin: *`. `OPTIONS` on any `/api` path returns 200.
+- An unknown `/api` route returns 404 with `{ "success": false, "message": "Not found" }`.
+- An unhandled error returns 500 with `{ "success": false, "message": "<error>" }`.
+- Errors use the `SimpleResponse` shape: `{ "success": boolean, "message": string }`.
+- Other paths serve the dashboard's static files.
 
-# Endpoints
+## Endpoints
 
-## GET /api/config
-- Description: Returns current configuration values.
-- Request: none
-- Responses:
-  - 200 OK → `ConfigValuesResponse`
-    - success: `boolean`
-    - timestamp: `number` (Unix seconds)
-    - teamNumber: `number`
-    - debugIpOverride: `string` (empty string if not set)
-    - enableAutoStartOnBoot: `boolean`
-    - enablePassthroughStream: `boolean`
-    - enableDebugLogging: `boolean`
+| Method and path | Purpose |
+| --- | --- |
+| `GET /api/config` | Read the configuration. |
+| `POST /api/config` | Change one or more configuration values. |
+| `POST /api/reset-config` | Reset the configuration to defaults. |
+| `GET /api/download-database` | Download the SQLite configuration database. |
+| `POST /api/upload-database` | Replace the configuration database. |
+| `GET /api/info` | App and device information. |
+| `GET /api/status` | Live tracking, battery, network, and AprilTag pipeline status. |
+| `GET /api/logs` | Recent app log entries. |
+| `DELETE /api/logs` | Clear the collected logs. |
+| `POST /api/restart` | Restart the app. |
+| `POST /api/reset-pose` | Reset the VIO pose to the origin. |
+| `GET /api/video-modes` | Modes available to the passthrough stream. |
+| `GET /api/apriltag-video-modes` | Modes available to the AprilTag detector. |
+| `GET /api/apriltag-frame` | Latest AprilTag preview frame with detected corners. |
+| `GET /api/scene` | Poses and detections drawn by the dashboard's 3D view. |
+| `GET /api/scene/layout` | The field layout loaded at startup. |
+| `GET /api/apriltag-field-layouts` | List bundled and custom field layouts. |
+| `POST /api/apriltag-field-layouts` | Create or replace a custom field layout. |
+| `GET /api/apriltag-field-layouts/{name}` | Read a custom field layout. |
+| `PATCH /api/apriltag-field-layouts/{name}` | Rename a custom field layout. |
+| `DELETE /api/apriltag-field-layouts/{name}` | Delete a custom field layout. |
+| `GET /video` | MJPEG passthrough stream. |
+
+## Configuration
+
+### `GET /api/config`
+
+Default values:
+
 ```json
 {
   "success": true,
   "teamNumber": 9999,
   "debugIpOverride": "",
+  "allowedPoseResetTimeoutMs": 120,
   "enableAutoStartOnBoot": true,
   "enablePassthroughStream": false,
+  "enableHighQualityStream": false,
+  "cameraOrientation": 0,
+  "previewScale": 4,
+  "robotToQuest": { "x": 0.0, "y": 0.0, "z": 0.0, "roll": 0.0, "pitch": 0.0, "yaw": 0.0 },
+  "streamMode": { "width": 320, "height": 240, "framerate": 24, "quality": 75 },
+  "enableAprilTagDetector": true,
+  "aprilTagDetectorMode": {
+    "mode": 0,
+    "width": 1280,
+    "height": 1280,
+    "framerate": 30,
+    "ignoredIds": [],
+    "maxDistance": 4.0,
+    "minimumNumberOfTags": 1,
+    "fieldLayoutFile": "2026-rebuilt-welded.json",
+    "detector": 0
+  },
   "enableDebugLogging": false,
   "timestamp": 1765759907
 }
 ```
-- Errors:
-  - 500 Internal Server Error → SimpleResponse
-```json
-{ "success": false, "message": "Failed to load config" }
+
+| Field | Meaning |
+| --- | --- |
+| `teamNumber` | FRC team number. The app connects to the robot at `10.TE.AM.2`. |
+| `debugIpOverride` | NetworkTables server address that replaces the team-number address. Empty when unused. |
+| `allowedPoseResetTimeoutMs` | Maximum age of a robot pose-reset command, in milliseconds. |
+| `enableAutoStartOnBoot` | Start the app when the headset boots. |
+| `enablePassthroughStream` | Run the MJPEG passthrough stream. |
+| `enableHighQualityStream` | Allow stream modes larger than 640×480. |
+| `cameraOrientation` | How the headset is rolled on the robot: 0 normal, 1 upside-down, 2 left, 3 right. Rotates images only; poses are unaffected. |
+| `previewScale` | AprilTag preview downscale per side: 1, 2, 4, or 8. |
+| `robotToQuest` | Headset center-eye pose in the robot frame: meters and degrees, WPILib axes. Translations are limited to ±2 m, angles to ±180°. |
+| `streamMode` | Passthrough stream resolution, frame rate, and JPEG quality (1–100). |
+| `enableAprilTagDetector` | Run the AprilTag detector. |
+| `aprilTagDetectorMode.mode` | Detection mode. Only 0 (traditional) is accepted. |
+| `aprilTagDetectorMode.width`, `height`, `framerate` | Detector camera mode. Must be one of `GET /api/apriltag-video-modes`. |
+| `aprilTagDetectorMode.ignoredIds` | Tag IDs dropped before solving. |
+| `aprilTagDetectorMode.maxDistance` | Maximum tag distance in meters. |
+| `aprilTagDetectorMode.minimumNumberOfTags` | Tags required for a measurement: 1, 2, 3, or 4. |
+| `aprilTagDetectorMode.fieldLayoutFile` | Field layout to load. Takes effect on the next app restart. |
+| `aprilTagDetectorMode.detector` | Detector backend: 0 NAPA, 1 libapriltag. Takes effect on the next frame. |
+| `enableDebugLogging` | Verbose logging: NetworkTables messages below warning level and every AprilTag measurement. |
+| `timestamp` | Server time, Unix seconds. |
+
+### `POST /api/config`
+
+Send any subset of the fields above. Omitted fields are unchanged. `aprilTagDetectorMode` replaces the whole detector mode, so send all of its fields; `fieldLayoutFile` and `detector` inside it may be omitted to keep their current values.
+
+```sh
+curl -X POST http://<quest-ip>:5801/api/config \
+  -H "Content-Type: application/json" \
+  -d '{"teamNumber": 1234, "enablePassthroughStream": true}'
 ```
 
-## POST /api/config
-- Description: Updates a single configuration value and persists it.
-- Request:
-  - Headers: `Content-Type: application/json`
-  - Body → `ConfigUpdateRequest`
-    - teamNumber: `number` (optional)
-    - debugIpOverride: `string` (empty string if not set)
-    - enableAutoStartOnBoot: `boolean` (optional)
-    - enablePassthroughStream: `boolean` (optional)
-    - enableDebugLogging: `boolean` (optional)
-- Request example:
-```json
-{ "path": "WebServerConstants/webConfigTeamNumber", "value": 1234 }
-```
-- Responses:
-  - 200 OK → `ConfigUpdateResponse` (on success)
-    - success: `boolean`
-    - message: `string`
-    - oldValue: `any`
-    - newValue: `any`
-```json
-{ "success": true, "message": "Configuration updated" }
-```
-  - 400 Bad Request → SimpleResponse
-```json
-{ "success": false, "message": "Invalid request" }
-```
-  - 500 Internal Server Error → SimpleResponse
-```json
-{ "success": false, "message": "Unexpected error" }
-```
+The whole request is validated before anything is saved. Invalid values return 400 with a message naming the problem, for example an unsupported camera orientation or preview scale, an out-of-range `robotToQuest`, an unsupported detector mode, or an unknown field layout. Success returns `{ "success": true, "message": "Configuration updated" }`.
 
-## POST /api/reset-config
-- Description: Resets all configuration values to their defaults and persists them.
-- Request: none (no body)
-- Responses:
-- 200 OK → SimpleResponse
-```json
-{ "success": true, "message": "Configuration reset to defaults" }
-```
-- 500 Internal Server Error → SimpleResponse
-```json
-{ "success": false, "message": "Unexpected error" }
-```
+### `POST /api/reset-config`
 
-## GET /api/download-database
-- Description: Downloads the entire SQLite configuration database.
-- Request: none
-- Responses:
-- 200 OK → `application/octet-stream` containing the SQLite database file.
+Resets every value to its default. Returns `{ "success": true, "message": "Configuration reset to defaults" }`.
 
-## POST /api/upload-database
-- Description: Uploads a new SQLite configuration database file.
-- Request: Body containing the SQLite database file.
-- Responses:
-- 200 OK → SimpleResponse
-```json
-{ "success": true, "message": "Database uploaded. Restart app to apply changes." }
-```
-- 500 Internal Server Error → SimpleResponse
-```json
-{ "success": false, "message": "No file data received" }
-```
+### `GET /api/download-database` and `POST /api/upload-database`
 
-## GET /api/info
-- Description: Returns application and environment information.
-- Request: none
-- Responses:
-  - 200 OK → `SystemInfoResponse`
-    - appName: `string`
-    - version: `string`
-    - unityVersion: `string`
-    - buildDate: `string` (yyyy-MM-dd HH:mm:ss)
-    - platform: `string`
-    - deviceModel: `string`
-    - operatingSystem: `string`
-    - connectedClients: `number`
-    - configPath: `string`
-    - serverPort: `number`
-    - timestamp: `number` (Unix seconds)
-```json
-{
-  "appName": "QuestX",
-  "version": "1b1a5c0-dev",
-  "unityVersion": "6000.2.7f2",
-  "buildDate": "2025-12-05 23:32:54",
-  "platform": "Android",
-  "deviceModel": "Oculus Quest",
-  "operatingSystem": "Android OS 14 / API-34 (UP1A.231005.007.A1/1871560095600610)",
-  "connectedClients": 1,
-  "configPath": "/storage/emulated/0/Android/data/gg.QuestX.QuestX/files/config.json",
-  "serverPort": 5801,
-  "timestamp": 1765372725
-}
-```
-- Errors:
-  - 500 Internal Server Error → SimpleResponse
-```json
-{ "success": false, "message": "Unexpected error" }
-```
+Download returns the SQLite database as `application/octet-stream` (`config.db`), or 404 if it does not exist. Upload takes the raw file as the request body, returns 400 if the body is empty, and applies on the next app restart.
 
-## GET /api/status
-- Description: Returns current runtime status from StatusProvider.
-- Request: none
-- Responses:
-  - 200 OK → `Status`
-    - position: `{ x: number, y: number, z: number }`
-    - rotation: `{ x: number, y: number, z: number, w: number }` (quaternion)
-    - eulerAngles: `{ pitch: number, yaw: number, roll: number }`
-    - isTracking: `boolean`
-    - trackingLostEvents: `number`
-    - batteryPercent: `number` (0–100)
-    - batteryLevel: `number` (0.0–1.0)
-    - batteryStatus: `string` (e.g., Charging, Discharging)
-    - batteryCharging: `boolean`
-    - networkConnected: `boolean`
-    - ipAddress: `string`
-    - teamNumber: `number`
-    - robotIpAddress: `string`
-    - fps: `number`
-    - frameCount: `number`
-    - connectedClients: `number`
-    - timestamp: `number` (Unix seconds)
-```json
-{
-  "position": {
-    "x": 1.45210493,
-    "y": 0.9311298,
-    "z": 1.32042563
-  },
-  "rotation": {
-    "x": 0.069944,
-    "y": 0.101098642,
-    "z": -0.5767848,
-    "w": -0.8075928
-  },
-  "eulerAngles": {
-    "pitch": 71.04313,
-    "yaw": 345.878448,
-    "roll": 0.2092318
-  },
-  "isTracking": true,
-  "trackingLostEvents": 0,
-  "batteryPercent": 14,
-  "batteryLevel": 0.14,
-  "batteryStatus": "Charging",
-  "batteryCharging": true,
-  "networkConnected": false,
-  "ipAddress": "192.168.0.195",
-  "teamNumber": 9999,
-  "robotIpAddress": "192.168.0.130",
-  "fps": 112.0,
-  "frameCount": 67927,
-  "connectedClients": 1,
-  "timestamp": 1765372907
-}
-```
-- Errors:
-  - 500 Internal Server Error → SimpleResponse
-```json
-{ "success": false, "message": "Unexpected error" }
-```
+## Status and control
 
-## GET /api/logs
-- Description: Returns recent Unity log entries (chronological, oldest first).
-- Request:
-  - Query parameters:
-    - count: `number` (optional, default 100) – maximum number of logs
-- Request examples:
-```
-GET /api/logs HTTP/1.1
-Host: <device-ip>:5801
-```
-```
-GET /api/logs?count=200 HTTP/1.1
-Host: <device-ip>:5801
-```
-- Responses:
-  - 200 OK → `LogsResponse`
-    - success: `boolean`
-    - logs: `LogEntry[]`
-      - LogEntry
-        - message: `string`
-        - stackTrace: `string`
-        - type: `string` (Log | Warning | Error | Assert | Exception)
-        - timestamp: `number` (Unix ms)
-```json
-{
-  "success": true,
-  "logs": [
-    {
-      "message": "[WebServerManager] Server started successfully",
-      "stackTrace": "UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)\nQuestX.WebServer.<StartServerCoroutine>d__25:MoveNext()\nUnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)\n",
-      "type": "Log",
-      "timestamp": 1765372337970
-    },
-    {
-      "message": "[OVRManager] TrackingAcquired event",
-      "stackTrace": "UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)\nOVRManager:Update()\n",
-      "type": "Log",
-      "timestamp": 1765372369208
-    }
-  ]
-}
-``` 
-- Errors:
-  - 500 Internal Server Error → SimpleResponse
-```json
-{ "success": false, "message": "Unexpected error" }
-```
+### `GET /api/info`
 
-## DELETE /api/logs
-- Description: Clears all collected logs.
-- Request: none
-- Responses:
-  - 200 OK → `SimpleResponse`
-```json
-{ "success": true, "message": "Logs cleared" }
-```
-- Errors:
-  - 500 Internal Server Error → `SimpleResponse`
-```json
-{ "success": false, "message": "Unexpected error" }
-```
+`appName`, `version`, `unityVersion`, `buildDate`, `platform`, `deviceModel`, `operatingSystem`, `connectedClients`, `serverPort`, and `timestamp`.
 
-## POST /api/restart
-- Description: Triggers application restart (asynchronously).
-- Request: none (no body)
-- Responses:
-  - 200 OK → `SimpleResponse`
-```json
-{ "success": true, "message": "Restart initiated" }
-```
-- Notes: The restart is triggered after the response is sent.
-- Errors:
-  - 500 Internal Server Error → SimpleResponse
-```json
-{ "success": false, "message": "Unexpected error" }
-```
+### `GET /api/status`
 
-## POST /api/reset-pose
-- Description: Triggers VR pose reset on the device.
-- Request: none (no body)
-- Response: 200 OK → `SimpleResponse`
-```json
-{ "success": true, "message": "Pose reset initiated" }
-```
-- Errors:
-  - 500 Internal Server Error → `SimpleResponse`
-```json
-{ "success": false, "message": "Unexpected error" }
-```
+| Field | Meaning |
+| --- | --- |
+| `position`, `rotation`, `eulerAngles` | Headset VIO pose in WPILib axes. `rotation` is a quaternion. |
+| `isTracking`, `trackingLostEvents`, `trackingEpoch` | Tracking state, tracked-to-untracked transitions since start, and VIO epoch. |
+| `batteryPercent`, `batteryLevel`, `batteryStatus`, `batteryCharging` | Battery state. |
+| `networkConnected`, `ipAddress`, `teamNumber`, `robotIpAddress` | NetworkTables connection and addresses. |
+| `fps`, `frameCount`, `vioPublishCount` | App frame rate, Unity frame count, and VIO samples published. |
+| `aprilTag` | Detector state and counters: field layout and whether it loaded, detected IDs, camera frames and failures, solves, measurements and publishes, the latest measurement's tags, inliers, distance and standard deviation, the last outcome and reason, the active detector and capture backend, average stage timings, and frame rates. |
+| `passthroughStream` | Capture failures, last frame age, and connected stream clients. |
+| `connectedClients` | Web clients seen recently. |
+| `passthroughResolutionLockedByAprilTag`, `effectivePassthroughResolution` | Whether the detector has set the camera resolution, and the resolution in use. |
+| `timestamp` | Server time, Unix seconds. |
 
-## GET /api/video-modes
-- Description: Gets the available passthrough stream capture video modes
-- Request: none (no body)
-- Response: 200 OK → VideoModeModel[]
+### `GET /api/logs` and `DELETE /api/logs`
+
+`GET` returns `{ "success": true, "logs": [...] }` with the most recent entries, oldest first. The optional `count` query parameter sets the maximum (default 100). Each entry has `Message`, `StackTrace`, `Type` (`Log`, `Warning`, `Error`, `Assert`, or `Exception`), and `Timestamp` in Unix milliseconds. `DELETE` clears the log buffer.
+
+### `POST /api/restart`
+
+Responds, then restarts the app.
+
+### `POST /api/reset-pose`
+
+Runs the same pose reset as the robot's `POSE_RESET` command, with the robot at the field origin facing +X. The VIO frame is re-based and a new tracking epoch starts. Returns `{ "success": true, "message": "Pose reset initiated" }` before the reset runs.
+
+## Camera
+
+### `GET /api/video-modes`
+
+Returns an array of `{ "width", "height", "framerate" }` for the passthrough stream. Returns 503 if the stream is not initialized.
+
+### `GET /api/apriltag-video-modes`
+
+Returns the same shape for the AprilTag detector: every supported camera resolution crossed with the supported frame rates. The high-quality stream setting does not limit this list.
+
+### `GET /api/apriltag-frame?after=<frameId>`
+
+Long-polls for the next AprilTag preview frame. The server waits up to one second for a frame whose ID differs from `after` (default -1), then responds with `application/octet-stream`:
+
+1. a 4-byte little-endian length,
+2. that many bytes of UTF-8 JSON: `version`, `enabled`, `streamEnabled`, `frameId`, `width`, `height`, `ageMs`, `waitMs`, `maxAgeMs`, and `tags` (each with `id` and four `corners`),
+3. the JPEG image.
+
+A heartbeat with no new frame has no JPEG and `width` and `height` of 0. Frames older than 2 s are not sent. An invalid `after` returns 400.
+
+### `GET /video`
+
+MJPEG stream (`multipart/x-mixed-replace`) of the passthrough camera. This is the URL published in `/CameraPublisher/Passthrough/streams`.
+
+## Scene
+
+### `GET /api/scene`
+
+The data behind the dashboard's 3D view. Poses are `{ x, y, z, qw, qx, qy, qz }` in meters, WPILib axes.
+
+| Field | Meaning |
+| --- | --- |
+| `alliance` | `"red"`, `"blue"`, or `null` from `/FMSInfo/IsRedAlliance`. |
+| `robotToQuest` | The configured mount. |
+| `vio` | Latest VIO sample: `tracking`, `epoch`, `ageMs`, `robotPose`, `headsetPose`. `null` before the first sample. |
+| `field.estimate` | The dashboard's VIO-to-field alignment estimate, used only for display. |
+| `field.lastCorrection` | Size of the last alignment correction: `meters`, `yawRadians`, `intervalSeconds`. |
+| `field.measurement` | Latest AprilTag measurement: `ageMs`, `robotPose`, `headsetPose`, `tagIds`, `ambiguity`, `reprojectionErrorPixels`, `averageTagDistanceMeters`, `stdDevs`. |
+| `detections` | Latest detector frame if under 2 s old: image size, intrinsics, `headsetToCamera`, and per-tag `id`, `status`, `cameraToTag`, `ambiguity`, `reprojectionErrorPixels`. |
+| `detector` | `active`, `lastOutcome`, `lastReason`. |
+
+### `GET /api/scene/layout`
+
+The field layout loaded at startup: `file`, `loaded`, `tagSize`, `field` (`length`, `width`), and `tags` (each `id` and `pose`). It can differ from the selected `fieldLayoutFile` until the app restarts.
+
+## Field layouts
+
+Bundled layouts ship in the APK and are read-only. Custom layouts are stored on the headset in `apriltag/fieldlayouts-custom` under the app's persistent data directory. A custom name cannot match a bundled name.
+
+### `GET /api/apriltag-field-layouts`
+
 ```json
 [
-  {"width": 100, "height": 100, "framerate": 24},
-  {"width": 200, "height": 200, "framerate": 24}
+  { "fileName": "2026-rebuilt-welded.json", "displayName": "2026 rebuilt welded", "source": "bundled", "tagCount": 32 },
+  { "fileName": "practice.json", "displayName": "practice", "source": "custom", "tagCount": 8 }
 ]
 ```
-- Errors:
-  - 503 Service Unavailable → `SimpleResponse`
-```json
-{ "success": false, "message": "Passthrough stream not available" }
-```
-```json
-{ "success": false, "message": "Stream not initialized. Enable passthrough stream first." }
-```
 
-## GET /video
-- Description: MJPEG video stream endpoint (multipart/x-mixed-replace) for passthrough camera or other frame sources.
-- Request: none
-- Responses:
-  - 200 OK when streaming is available.
-    - Headers: `Content-Type: multipart/x-mixed-replace; boundary=--frame`
-    - Body: sequence of JPEG frames separated by boundary `--frame` with per-frame headers including `Content-Type: image/jpeg` and `Content-Length`.
-    - Sample (truncated):
-```
---frame
-Content-Type: image/jpeg
-Content-Length: 12345
+### `POST /api/apriltag-field-layouts`
 
-<binary jpg bytes>
---frame
-Content-Type: image/jpeg
-Content-Length: 12001
+Creates or replaces a custom layout. Body: `{ "name": "practice", "content": "<layout JSON as a string>" }`. The name may omit `.json` and must match `[A-Za-z0-9._-]{1,64}`. The content must be a WPILib field layout with at least one tag, a `pose` on every tag, finite translations, and no duplicate IDs. Returns `{ "success": true, "fileName": "practice.json", "tagCount": 8 }`, 400 for an invalid name or layout, or 413 for a body over 10 MB.
 
-<binary jpg bytes>
---frame
-```
-  - 204 No Content → if the stream provider is not initialized in ConfigServer (text/plain message: "streamProvider is not initialized").
-  - 503 Service Unavailable → if the VideoStreamProvider has no frame source configured (text/plain message: "The stream is unavailable").
-- Notes: This endpoint is not JSON.
+### `GET /api/apriltag-field-layouts/{name}`
 
-Other behaviors
-- Preflight: Any /api endpoint accepts `OPTIONS` and returns 200 with CORS headers when enabled.
-- Unknown routes under /api: 404 Not Found with JSON body `{ "success": false, "message": "Not found" }`.
+Returns a custom layout's JSON. Bundled layouts return 403; a missing layout returns 404.
 
-Examples
-- Get schema:
-```
-  curl -s http://<device-ip>:5801/api/schema
-```
+### `PATCH /api/apriltag-field-layouts/{name}`
 
-- Get config values:
-```
-  curl -s http://<device-ip>:5801/api/config
-```
+Renames a custom layout. Body: `{ "newName": "..." }`. If the layout was selected, the selection follows it. Returns `{ "success": true, "oldFileName", "newFileName", "reselectedConfigPointer" }`; 403 for a bundled layout, 404 if missing, 409 if the new name exists.
 
-- Update config value:
-```
-  curl -s -X POST http://<device-ip>:5801/api/config \
-       -H "Content-Type: application/json" \
-       -d '{"path":"WebServerConstants/webConfigTeamNumber","value":1234}'
-```
+### `DELETE /api/apriltag-field-layouts/{name}`
 
-- Fetch logs (last 200):
-```
-  curl -s "http://<device-ip>:5801/api/logs?count=200"
-```
-
-- Clear logs:
-```
-  curl -s -X DELETE http://<device-ip>:5801/api/logs
-```
-
-- Restart app:
-```
-  curl -s -X POST http://<device-ip>:5801/api/restart
-```
-
-- Reset pose:
-```
-  curl -s -X POST http://<device-ip>:5801/api/reset-pose
-```
-
-- View MJPEG stream (in a browser):
-  `http://<device-ip>:5801/video`
+Deletes a custom layout. If it was selected, the selection falls back to the default bundled layout. Returns `{ "success": true, "deletedFileName", "fellBackTo" }` (`fellBackTo` is `null` when the selection did not change); 403 for a bundled layout, 404 if missing.
