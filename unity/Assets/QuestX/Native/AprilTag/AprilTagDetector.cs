@@ -287,19 +287,19 @@ namespace QuestX.Native.AprilTag
         {
             if (!disposed)
             {
-                // Remove all families and dispose them
-                foreach (var tagFamily in tagFamilies)
-                {
-                    tagFamily.Dispose();
-                }
-                RemoveAllFamilies();
-
-                // Dispose of the actual detector
+                // Destroy the detector first: apriltag_detector_destroy clears the families,
+                // which touches each family's quick-decode table, so they must still be alive.
                 if (Handle != null)
                 {
                     AprilTagNatives.apriltag_detector_destroy(Handle);
                     Handle = null;
                 }
+
+                foreach (var tagFamily in tagFamilies)
+                {
+                    tagFamily.Dispose();
+                }
+                tagFamilies.Clear();
 
                 disposed = true;
             }

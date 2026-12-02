@@ -145,7 +145,7 @@ poselib_estimate_absolute_pose_simple(
 | `AprilTagDetectionResults` | Wraps a `zarray_t*`. `LibAprilTagDetector` copies each detection into a `TagDetection` and disposes the array before returning. |
 | `NapaTagDetector` | `IDisposable`. Owns the Napa handle, a persistent grayscale `NativeArray<byte>`, and a fixed 64-entry result buffer. |
 | `TagDetection` | Managed value type; safe to keep after the frame. |
-| `AprilTagDetector` | `IDisposable`. Disposes all added families, clears, then destroys. |
+| `AprilTagDetector` | `IDisposable`. Destroys the detector, then disposes the families it owns (destroying clears them, which reads their tables). |
 | `AprilTagFamily` | `IDisposable` with a `Disposed` flag guard (safe for double-dispose). |
 
 :::caution
