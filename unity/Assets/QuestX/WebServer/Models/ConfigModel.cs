@@ -66,18 +66,6 @@ namespace QuestX.WebServer
         public string fieldLayoutFile;
 
         /// <summary>
-        /// Legacy Quest-fusion value retained for configuration downgrade compatibility.
-        /// The current app does not use it when producing AprilTag measurements.
-        /// </summary>
-        public int? confidencePreset;
-
-        /// <summary>
-        /// Legacy Quest-fusion noise scale retained for configuration downgrade compatibility.
-        /// The current app reports per-measurement uncertainty instead.
-        /// </summary>
-        public double? noiseScale;
-
-        /// <summary>
         /// Tag detector backend: 0 = Napa (default), 1 = libapriltag. Omit to keep the
         /// current backend. Switching takes effect on the next camera frame.
         /// </summary>

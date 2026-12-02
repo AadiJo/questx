@@ -100,16 +100,6 @@ namespace QuestX.Config
         public event Action<AprilTagDetectorMode> OnAprilTagDetectorModeChanged;
 
         /// <summary>
-        /// Raised when the legacy Quest-fusion confidence value changes.
-        /// </summary>
-        public event Action<int> OnAprilTagConfidencePresetChanged;
-
-        /// <summary>
-        /// Raised when the legacy Quest-fusion noise-scale value changes.
-        /// </summary>
-        public event Action<double> OnAprilTagNoiseScaleChanged;
-
-        /// <summary>
         /// Raised when the tag detector backend changes.
         /// </summary>
         public event Action<TagDetectorBackend> OnAprilTagDetectorBackendChanged;
@@ -231,16 +221,6 @@ namespace QuestX.Config
         public Task<string> GetAprilTagFieldLayoutFileAsync();
 
         /// <summary>
-        /// Gets the legacy Quest-fusion confidence preset retained for downgrade compatibility.
-        /// </summary>
-        public Task<int> GetAprilTagConfidencePresetAsync();
-
-        /// <summary>
-        /// Gets the legacy Quest-fusion noise scale retained for downgrade compatibility.
-        /// </summary>
-        public Task<double> GetAprilTagNoiseScaleAsync();
-
-        /// <summary>
         /// Gets the tag detector backend.
         /// </summary>
         public Task<TagDetectorBackend> GetAprilTagDetectorBackendAsync();
@@ -335,17 +315,6 @@ namespace QuestX.Config
         /// hot-swapping the layout would mix measurements from two field definitions.
         /// </summary>
         public Task SetAprilTagFieldLayoutFileAsync(string fileName);
-
-        /// <summary>
-        /// Persists the legacy Quest-fusion confidence preset. Fires
-        /// <see cref="OnAprilTagConfidencePresetChanged"/> on the main thread.
-        /// </summary>
-        public Task SetAprilTagConfidencePresetAsync(int preset);
-
-        /// <summary>
-        /// Persists the legacy Quest-fusion noise scale. Clamped to [0.5, 2.0].
-        /// </summary>
-        public Task SetAprilTagNoiseScaleAsync(double scale);
 
         /// <summary>
         /// Persists the tag detector backend. A running detector switches on its next frame.
@@ -445,9 +414,6 @@ namespace QuestX.Config
             OnAprilTagDetectorModeChanged?.Invoke(await GetAprilTagDetectorModeAsync());
             // Backend before Enable too, so enabling allocates the configured detector.
             OnAprilTagDetectorBackendChanged?.Invoke(await GetAprilTagDetectorBackendAsync());
-            // Retain the legacy notifications so a downgraded app can reuse this config.
-            OnAprilTagConfidencePresetChanged?.Invoke(await GetAprilTagConfidencePresetAsync());
-            OnAprilTagNoiseScaleChanged?.Invoke(await GetAprilTagNoiseScaleAsync());
             OnEnableAprilTagDetectorChanged?.Invoke(await GetEnableAprilTagDetectorAsync());
 
             OnRobotToQuestChanged?.Invoke(await GetRobotToQuestAsync());
@@ -494,8 +460,6 @@ namespace QuestX.Config
                 )
             );
             await SetAprilTagFieldLayoutFileAsync(aprilTagDefaults.AprilTagFieldLayoutFile);
-            await SetAprilTagConfidencePresetAsync(aprilTagDefaults.AprilTagConfidencePreset);
-            await SetAprilTagNoiseScaleAsync(aprilTagDefaults.AprilTagNoiseScale);
             await SetAprilTagDetectorBackendAsync(
                 (TagDetectorBackend)aprilTagDefaults.AprilTagDetectorBackend
             );
@@ -534,9 +498,6 @@ namespace QuestX.Config
         /// <inheritdoc/>
         public event Action<bool> OnEnableAutoStartOnBootChanged;
 
-        /// <inheritdoc/>
-        public event Action<int> OnStreamQualityChanged;
-
         #endregion
 
         #region Camera
@@ -562,12 +523,6 @@ namespace QuestX.Config
 
         /// <inheritdoc/>
         public event Action<AprilTagDetectorMode> OnAprilTagDetectorModeChanged;
-
-        /// <inheritdoc/>
-        public event Action<int> OnAprilTagConfidencePresetChanged;
-
-        /// <inheritdoc/>
-        public event Action<double> OnAprilTagNoiseScaleChanged;
 
         /// <inheritdoc/>
         public event Action<TagDetectorBackend> OnAprilTagDetectorBackendChanged;
@@ -707,20 +662,6 @@ namespace QuestX.Config
         {
             var config = await GetAprilTagConfigAsync();
             return config.AprilTagFieldLayoutFile;
-        }
-
-        /// <inheritdoc/>
-        public async Task<int> GetAprilTagConfidencePresetAsync()
-        {
-            var config = await GetAprilTagConfigAsync();
-            return config.AprilTagConfidencePreset;
-        }
-
-        /// <inheritdoc/>
-        public async Task<double> GetAprilTagNoiseScaleAsync()
-        {
-            var config = await GetAprilTagConfigAsync();
-            return config.AprilTagNoiseScale;
         }
 
         /// <inheritdoc/>
@@ -934,63 +875,6 @@ namespace QuestX.Config
             // Notify subscribed methods on the main thread
             invokeOnMainThread(() => OnAprilTagDetectorModeChanged?.Invoke(mode));
             QueuedLogger.Log($"Updated Key 'aprilTagDetectorMode' to {mode}");
-        }
-
-        /// <inheritdoc/>
-        public async Task SetAprilTagConfidencePresetAsync(int preset)
-        {
-            // Clamp to [0, 3] - the only supported values map to ConfidencePreset enum
-            // (0 = Permissive, 1 = Balanced, 2 = Strict, 3 = Debug).
-            int sanitized = preset;
-            if (sanitized < 0)
-                sanitized = 0;
-            if (sanitized > 3)
-                sanitized = 3;
-
-            var config = await GetAprilTagConfigAsync();
-            if (config.AprilTagConfidencePreset == sanitized)
-            {
-                QueuedLogger.Log(
-                    $"Key 'aprilTagConfidencePreset' already {sanitized}; no-op write"
-                );
-                return;
-            }
-            config.AprilTagConfidencePreset = sanitized;
-            await SaveAprilTagConfigAsync(config);
-
-            invokeOnMainThread(() => OnAprilTagConfidencePresetChanged?.Invoke(sanitized));
-            QueuedLogger.Log($"Updated Key 'aprilTagConfidencePreset' to {sanitized}");
-        }
-
-        /// <inheritdoc/>
-        public async Task SetAprilTagNoiseScaleAsync(double scale)
-        {
-            // Match the slider's clamped range. Refuse non-finite values defensively.
-            if (double.IsNaN(scale) || double.IsInfinity(scale))
-            {
-                QueuedLogger.LogError(
-                    $"Refusing non-finite AprilTag noise scale {scale}; ignoring."
-                );
-                return;
-            }
-            double sanitized = scale;
-            if (sanitized < 0.5)
-                sanitized = 0.5;
-            if (sanitized > 2.0)
-                sanitized = 2.0;
-
-            var config = await GetAprilTagConfigAsync();
-            // Use a tight epsilon so we don't write the row for a sub-microscopic delta.
-            if (Math.Abs(config.AprilTagNoiseScale - sanitized) < 1e-9)
-            {
-                QueuedLogger.Log($"Key 'aprilTagNoiseScale' already {sanitized:F2}; no-op write");
-                return;
-            }
-            config.AprilTagNoiseScale = sanitized;
-            await SaveAprilTagConfigAsync(config);
-
-            invokeOnMainThread(() => OnAprilTagNoiseScaleChanged?.Invoke(sanitized));
-            QueuedLogger.Log($"Updated Key 'aprilTagNoiseScale' to {sanitized:F2}");
         }
 
         /// <inheritdoc/>

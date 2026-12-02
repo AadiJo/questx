@@ -502,8 +502,6 @@ namespace QuestX.WebServer.Server
                     maxDistance = aprilTagDetectorMode.MaxDistance,
                     minimumNumberOfTags = aprilTagDetectorMode.MinimumNumberOfTags,
                     fieldLayoutFile = await configManager.GetAprilTagFieldLayoutFileAsync(),
-                    confidencePreset = await configManager.GetAprilTagConfidencePresetAsync(),
-                    noiseScale = await configManager.GetAprilTagNoiseScaleAsync(),
                     detector = (int)await configManager.GetAprilTagDetectorBackendAsync(),
                 },
                 enableDebugLogging = await configManager.GetEnableDebugLoggingAsync(),
@@ -728,50 +726,6 @@ namespace QuestX.WebServer.Server
                         }
 
                         await configManager.SetAprilTagFieldLayoutFileAsync(atm.fieldLayoutFile);
-                    }
-
-                    // Preserve legacy Quest-fusion values for downgrade compatibility.
-                    // The current measurement-only pipeline does not consume them.
-                    if (atm.confidencePreset.HasValue)
-                    {
-                        int p = atm.confidencePreset.Value;
-                        if (p < 0 || p > 3)
-                        {
-                            context.Response.StatusCode = 400;
-                            await SendJsonResponse(
-                                context,
-                                new SimpleResponse
-                                {
-                                    success = false,
-                                    message =
-                                        $"confidencePreset={p} is out of range. "
-                                        + "Allowed: 0 (Permissive), 1 (Balanced), 2 (Strict), "
-                                        + "3 (Debug).",
-                                }
-                            );
-                            return;
-                        }
-                        await configManager.SetAprilTagConfidencePresetAsync(p);
-                    }
-
-                    if (atm.noiseScale.HasValue)
-                    {
-                        double n = atm.noiseScale.Value;
-                        if (double.IsNaN(n) || double.IsInfinity(n) || n < 0.5 || n > 2.0)
-                        {
-                            context.Response.StatusCode = 400;
-                            await SendJsonResponse(
-                                context,
-                                new SimpleResponse
-                                {
-                                    success = false,
-                                    message =
-                                        $"noiseScale={n} is out of range. Allowed: [0.5, 2.0].",
-                                }
-                            );
-                            return;
-                        }
-                        await configManager.SetAprilTagNoiseScaleAsync(n);
                     }
 
                     if (atm.detector.HasValue)
@@ -1883,10 +1837,6 @@ namespace QuestX.WebServer.Server
                 };
                 if (!string.IsNullOrEmpty(a.fieldLayoutFile))
                     atParts.Add($"fieldLayoutFile='{a.fieldLayoutFile}'");
-                if (a.confidencePreset.HasValue)
-                    atParts.Add($"confidencePreset={a.confidencePreset.Value}");
-                if (a.noiseScale.HasValue)
-                    atParts.Add($"noiseScale={a.noiseScale.Value:F2}");
                 if (a.detector.HasValue)
                     atParts.Add($"detector={a.detector.Value}");
                 parts.Add($"aprilTagDetectorMode={{{string.Join(",", atParts)}}}");
