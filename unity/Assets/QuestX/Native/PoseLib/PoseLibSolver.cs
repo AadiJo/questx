@@ -62,22 +62,10 @@ namespace QuestX.Native.PoseLib
             resolutionY = intrinsics.SensorResolution.y;
         }
 
-        public PoseLibResult PoseLibSolve(AprilTagDetectionResults detections)
-        {
-            // Materialize the collection so the IReadOnlyList overload can iterate twice
-            // (once to count and once to fill the buffers).
-            var list = new List<TagDetection>(detections.NumberOfDetections);
-            foreach (var detection in detections)
-            {
-                list.Add(TagDetection.From(detection));
-            }
-            return PoseLibSolve(list);
-        }
-
         /// <summary>
-        /// Overload that accepts a pre-filtered list of detections from either detector
-        /// backend. Used by <c>AprilTagManager.AprilTagFrameCaptureCoroutine</c> after it
-        /// drops ignored and unknown tag IDs.
+        /// Solves the headset camera pose from detections of known tags, from either detector
+        /// backend. Returns null when there is nothing to solve, a tag is not in the field
+        /// layout, or the native solve fails.
         /// </summary>
         public PoseLibResult PoseLibSolve(IReadOnlyList<TagDetection> detections)
         {
@@ -112,9 +100,6 @@ namespace QuestX.Native.PoseLib
                     return null;
             }
 
-            // An earlier attempt to scale the RANSAC threshold with the readback length was
-            // based on a misread of the Meta SDK's GetColors buffer, which is allocated 4x the
-            // image. Frames now come from CameraFrameReadback, sized exactly to the image.
             int status = PoseLibNatives.poselib_estimate_absolute_pose_simple(
                 points2d,
                 points3d,

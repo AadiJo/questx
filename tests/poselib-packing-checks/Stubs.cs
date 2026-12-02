@@ -50,10 +50,6 @@ namespace QuestX.Native.AprilTag
         public float DecisionMargin;
         public Point2D Center, CornerBottomRight0, CornerBottomLeft1, CornerUpperLeft2, CornerUpperRight3;
     }
-    public class AprilTagDetectionResults : List<AprilTagDetection>
-    {
-        public int NumberOfDetections => Count;
-    }
 }
 namespace QuestX.QuestX.Native.PoseLib
 {
