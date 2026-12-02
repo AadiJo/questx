@@ -364,11 +364,15 @@ namespace QuestX.Core
             public const double TAG_SIZE_METERS = 0.1651;
 
             /// <summary>
-            /// Maximum accepted age of the hardware exposure timestamp. This prevents a
-            /// wall-clock adjustment or invalid SDK timestamp from placing a measurement
-            /// outside the robot estimator's practical history window.
+            /// Accepted age range of a frame's hardware exposure timestamp. Frames outside it
+            /// are dropped, so a wall-clock step or a bad SDK timestamp cannot place a
+            /// measurement outside the robot estimator's history window. The negative bound
+            /// allows for clock jitter.
             /// </summary>
-            public const double MAX_CAMERA_EXPOSURE_AGE_SECONDS = 5.0;
+            public const double MIN_CAMERA_EXPOSURE_AGE_SECONDS = -0.01;
+
+            /// <inheritdoc cref="MIN_CAMERA_EXPOSURE_AGE_SECONDS"/>
+            public const double MAX_CAMERA_EXPOSURE_AGE_SECONDS = 0.5;
 
             /// <summary>
             /// Smallest black-square side, in pixels, that the Napa detector guarantees to find.

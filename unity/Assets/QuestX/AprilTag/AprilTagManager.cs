@@ -834,13 +834,16 @@ namespace QuestX.QuestX.AprilTag
             }
         }
 
+        private static bool IsValidExposureAge(double seconds) =>
+            seconds >= QuestXConstants.AprilTag.MIN_CAMERA_EXPOSURE_AGE_SECONDS
+            && seconds <= QuestXConstants.AprilTag.MAX_CAMERA_EXPOSURE_AGE_SECONDS;
+
         /// <summary>
-        /// Paces detection against exposure times instead of sleeping after each frame. The
-        /// camera delivers frames on a fixed grid, so 30 Hz takes every second 60 Hz frame;
-        /// sleeping a full period after the work instead landed on every second or third
-        /// frame (about 23 Hz). The schedule advances by whole periods so rates that don't
-        /// divide the camera's (24 Hz) still average out, and re-anchors on this frame after a
-        /// stall or a timestamp jump.
+        /// Paces detection against exposure times. The camera delivers frames on a fixed grid,
+        /// so 30 Hz takes every second 60 Hz frame; sleeping a full period after the work
+        /// would skip to every second or third frame. The schedule advances by whole periods
+        /// so rates that don't divide the camera's (24 Hz) still average out, and re-anchors
+        /// on this frame after a stall or a timestamp jump.
         /// </summary>
         private bool IsFrameDue(double exposureSeconds)
         {
@@ -967,13 +970,11 @@ namespace QuestX.QuestX.AprilTag
                 }
                 Interlocked.Increment(ref cameraUpdateCount);
 
-                // The camera timestamp is the hardware exposure time in UTC. Convert its
-                // age into both app-time and NT-time domains so the robot receives the
-                // measurement time rather than the later processing time. Clamp the
-                // age because the wall clock can step and a bad timestamp should not poison
-                // the robot estimator's history buffer.
+                // The camera timestamp is the hardware exposure time in UTC. Its age is
+                // converted to app time and NT time so the robot gets the exposure time, not
+                // the later processing time.
                 double exposureAgeSeconds = (DateTime.UtcNow - cameraAccess.Timestamp).TotalSeconds;
-                if (exposureAgeSeconds < -0.01 || exposureAgeSeconds > 0.5)
+                if (!IsValidExposureAge(exposureAgeSeconds))
                 {
                     RecordOutcome(
                         "Camera timestamp invalid",
@@ -2020,7 +2021,7 @@ namespace QuestX.QuestX.AprilTag
             }
             long nowUnixNs = (DateTime.UtcNow.Ticks - UnixEpochTicks) * 100;
             double exposureAgeSeconds = (nowUnixNs - frame.exposure_unix_ns) / 1e9;
-            if (exposureAgeSeconds < -0.01 || exposureAgeSeconds > 0.5)
+            if (!IsValidExposureAge(exposureAgeSeconds))
             {
                 RecordOutcome("Camera timestamp invalid", $"Exposure age {exposureAgeSeconds:F3}s");
                 return;
