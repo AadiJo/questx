@@ -1,7 +1,7 @@
 /*
-* QUESTX
-  https://github.com/QuestX
-* Copyright (C) 2025 QuestX
+* QUESTNAV
+  https://github.com/QuestNav
+* Copyright (C) 2025 QuestNav
 *
 * This program is free software: you can redistribute it and/or modify
 * it under the terms of the MIT License as published.
@@ -112,7 +112,9 @@ import java.util.function.IntConsumer;
  * <p>This class is designed for use in FRC robot code and follows WPILib threading conventions:
  *
  * <ul>
- *   <li>All methods are thread-safe for typical FRC usage patterns
+ *   <li>Not synchronized: use each instance from one thread, normally the main robot loop. {@link
+ *       #setPose(Pose3d)} and {@link #commandPeriodic()} mutate cached objects and callback state,
+ *       and the {@code getAllUnread*Frames()} methods consume shared NetworkTables queues
  *   <li>Uses cached objects to minimize garbage collection pressure
  *   <li>NetworkTables handles the underlying communication asynchronously
  *   <li>Call {@link #commandPeriodic()} regularly to process command responses and fire callbacks
