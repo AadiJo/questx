@@ -6,8 +6,8 @@ using QuestX.VioQuality;
 namespace QuestX.Network
 {
     /// <summary>
-    /// Atomic double[] measurements. See protos/measurement-v2.md, protos/measurement-v3.md, and
-    /// protos/measurement-v4.md.
+    /// Atomic double[] measurements. See protos/measurement-v3.md (which also describes the v2
+    /// prefix) and protos/measurement-v4.md.
     /// A topic's version fixes its layout; incompatible changes get a new topic version.
     /// </summary>
     public static class MeasurementWireFormat
