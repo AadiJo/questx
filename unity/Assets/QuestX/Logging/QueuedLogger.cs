@@ -4,13 +4,13 @@ using System.IO;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using QuestX.Core;
-using UnityEngine;
 
 namespace QuestX.Utils
 {
     /// <summary>
     /// A thread-safe logging system that queues log messages and supports deduplication of identical messages.
-    /// Messages are batched and flushed to Unity's Debug system periodically.
+    /// Messages are batched and handed to a sink on <see cref="Flush"/>. The app installs a sink that writes to
+    /// Unity's console; without one (desktop checks), entries go to stdout and stderr.
     /// </summary>
     public static class QueuedLogger
     {
@@ -19,6 +19,11 @@ namespace QuestX.Utils
         /// Thread context to always log in main thread
         /// </summary>
         private static SynchronizationContext mainThreadContext;
+
+        /// <summary>
+        /// Receives each flushed entry, on the main thread when one was captured.
+        /// </summary>
+        private static Action<LogEntry> sink = WriteToConsole;
 
         /// <summary>
         /// Lock object for thread-safe access to logQueue and lastEntry
@@ -125,11 +130,14 @@ namespace QuestX.Utils
 
         #region Lifecycle Methods
         /// <summary>
-        /// Initializes the main thread context. Must be called from the main thread (e.g., from a MonoBehaviour's Awake).
+        /// Captures the main thread context and installs the sink that flushed entries go to.
+        /// Must be called from the main thread (e.g., from a MonoBehaviour's Awake).
         /// </summary>
-        public static void Initialize()
+        /// <param name="entrySink">Writes one entry, e.g. to Unity's console</param>
+        public static void Initialize(Action<LogEntry> entrySink)
         {
             mainThreadContext = SynchronizationContext.Current;
+            sink = entrySink ?? throw new ArgumentNullException(nameof(entrySink));
         }
         #endregion
 
@@ -249,12 +257,11 @@ namespace QuestX.Utils
         }
 
         /// <summary>
-        /// Flushes all queued messages in order using the appropriate Debug method,
-        /// and then clears the queue.
+        /// Hands all queued messages to the sink in order, then clears the queue.
         /// </summary>
         public static void Flush()
         {
-            // Copy entries under lock, then log outside lock to avoid holding lock during Debug calls
+            // Copy entries under lock, then write outside the lock so a slow sink never blocks loggers
             List<LogEntry> entriesToFlush;
             lock (logLock)
             {
@@ -263,32 +270,12 @@ namespace QuestX.Utils
                 lastEntry = null;
             }
 
-            // Only flush on main thread
+            Action<LogEntry> write = sink;
             invokeOnMainThread(() =>
             {
                 foreach (LogEntry entry in entriesToFlush)
                 {
-                    switch (entry.Level)
-                    {
-                        case LogLevel.WARNING:
-                            Debug.LogWarning(entry.ToString());
-                            break;
-                        case LogLevel.ERROR:
-                            if (entry.Exception != null)
-                            {
-                                // Log the custom message with prefix and count
-                                Debug.LogError(entry.ToString());
-                                Debug.LogException(entry.Exception);
-                            }
-                            else
-                            {
-                                Debug.LogError(entry.ToString());
-                            }
-                            break;
-                        default:
-                            Debug.Log(entry.ToString());
-                            break;
-                    }
+                    write(entry);
                 }
             });
         }
@@ -328,6 +315,19 @@ namespace QuestX.Utils
             // but Path.GetFileName on Unix doesn't recognize \ as a separator
             string normalizedPath = filePath.Replace('\\', '/');
             return Path.GetFileName(normalizedPath);
+        }
+
+        /// <summary>
+        /// Default sink for code running outside Unity: warnings and errors to stderr, the rest to stdout.
+        /// </summary>
+        private static void WriteToConsole(LogEntry entry)
+        {
+            TextWriter writer = entry.Level == LogLevel.INFO ? Console.Out : Console.Error;
+            writer.WriteLine($"{entry.Level}: {entry}");
+            if (entry.Exception != null)
+            {
+                writer.WriteLine(entry.Exception);
+            }
         }
 
         /// <summary>

@@ -5,20 +5,21 @@ using System.Net;
 using System.Net.Sockets;
 using System.Threading;
 using QuestX.Network;
-
-namespace QuestX.Utils
-{
-    public static class QueuedLogger
-    {
-        public static readonly ConcurrentQueue<string> Warnings = new ConcurrentQueue<string>();
-        public static void LogWarning(string message) => Warnings.Enqueue(message);
-    }
-}
+using QuestX.Utils;
 
 static class Program
 {
     static int checks;
     static void Check(bool ok, string what) { if (!ok) throw new Exception(what); checks++; }
+
+    // Warnings the production logger has flushed. The logger folds repeats into one entry's
+    // Count, so callers sum counts rather than entries.
+    static int warnings;
+    static int Warnings()
+    {
+        QueuedLogger.Flush();
+        return Volatile.Read(ref warnings);
+    }
 
     static IPAddress Ip(string s) => IPAddress.Parse(s);
     static LocalAddressLookup Hosts(IPAddress preferred, params string[] candidates) =>
@@ -81,6 +82,11 @@ static class Program
 
     static void Main()
     {
+        QueuedLogger.Initialize(entry =>
+        {
+            if (entry.Level == QueuedLogger.LogLevel.WARNING) Interlocked.Add(ref warnings, entry.Count);
+        });
+
         // Reordered multi-address results never alternate (the audit's A -> B -> A -> B repro).
         var h = new Harness();
         h.Next(Hosts(null, "192.168.1.2", "10.0.0.2"));
@@ -118,13 +124,13 @@ static class Program
         h = new Harness();
         h.Next(Hosts(Ip("10.0.0.5")));
         h.Cycle();
-        int warningsBefore = QuestX.Utils.QueuedLogger.Warnings.Count;
+        int warningsBefore = Warnings();
         h.NextThrows(new SocketException((int)SocketError.HostNotFound));
         h.NextThrows(new InvalidOperationException("resolver broke"));
         h.Cycle();
         h.Cycle();
         Check(h.Monitor.Address == "10.0.0.5", "lookup errors keep the last address");
-        Check(QuestX.Utils.QueuedLogger.Warnings.Count == warningsBefore + 1, "failure streak logged once");
+        Check(Warnings() == warningsBefore + 1, "failure streak logged once");
         h.Next(Hosts(Ip("10.0.0.6")));
         h.Cycle();
         Check(h.History == "10.0.0.5 -> 10.0.0.6", "recovers after errors: " + h.History);

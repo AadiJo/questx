@@ -6,19 +6,23 @@
     <NuGetAudit>false</NuGetAudit>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../unity/Assets/QuestX/Geometry/*.cs" LinkBase="Production/Geometry" />
-    <Compile Include="../../unity/Assets/QuestX/Generated/Geometry2D.cs" Link="Generated/Geometry2D.cs" />
-    <Compile Include="../../unity/Assets/QuestX/Generated/Geometry3D.cs" Link="Generated/Geometry3D.cs" />
-    <Compile Include="../../unity/Assets/QuestX/AprilTag/AprilTagFieldLayout.cs" Link="Production/AprilTagFieldLayout.cs" />
-    <Compile Include="../../unity/Assets/QuestX/AprilTag/AprilTagFieldEntry.cs" Link="Production/AprilTagFieldEntry.cs" />
-    <Compile Include="../../unity/Assets/QuestX/AprilTag/AprilTagCameraPose.cs" Link="Production/AprilTagCameraPose.cs" />
-    <Compile Include="../../unity/Assets/QuestX/AprilTag/AprilTagAmbiguity.cs" Link="Production/AprilTagAmbiguity.cs" />
-    <Compile Include="../../unity/Assets/QuestX/AprilTag/AprilTagCovariance.cs" Link="Production/AprilTagCovariance.cs" />
-    <Compile Include="../../unity/Assets/QuestX/AprilTag/PoseCovariance.cs" Link="Production/PoseCovariance.cs" />
-    <Compile Include="../../unity/Assets/QuestX/Native/PoseLib/PoseLibSolver.cs" Link="Production/PoseLibSolver.cs" />
-    <Compile Include="../../unity/Assets/QuestX/Native/PoseLib/PoseLibResult.cs" Link="Production/PoseLibResult.cs" />
-    <Compile Include="../../unity/Assets/QuestX/Native/AprilTag/TagDetection.cs" Link="Production/TagDetection.cs" />
+    <Compile Include="$(QuestXSource)/Geometry/*.cs" LinkBase="Production/Geometry" />
+    <Protobuf Include="$(ProtoSource)/geometry2d.proto;$(ProtoSource)/geometry3d.proto" ProtoRoot="$(ProtoSource)" GrpcServices="None" />
+    <Compile Include="$(QuestXSource)/Unity/AprilTag/AprilTagFieldLayout.cs" Link="Production/AprilTagFieldLayout.cs" />
+    <Compile Include="$(QuestXSource)/AprilTag/AprilTagFieldEntry.cs" Link="Production/AprilTagFieldEntry.cs" />
+    <Compile Include="$(QuestXSource)/AprilTag/AprilTagCameraPose.cs" Link="Production/AprilTagCameraPose.cs" />
+    <Compile Include="$(QuestXSource)/AprilTag/AprilTagAmbiguity.cs" Link="Production/AprilTagAmbiguity.cs" />
+    <Compile Include="$(QuestXSource)/AprilTag/AprilTagCovariance.cs" Link="Production/AprilTagCovariance.cs" />
+    <Compile Include="$(QuestXSource)/AprilTag/PoseCovariance.cs" Link="Production/PoseCovariance.cs" />
+    <Compile Include="$(QuestXSource)/Unity/Native/PoseLib/PoseLibSolver.cs" Link="Production/PoseLibSolver.cs" />
+    <Compile Include="$(QuestXSource)/Native/PoseLib/PoseLibResult.cs" Link="Production/PoseLibResult.cs" />
+    <Compile Include="$(QuestXSource)/Native/AprilTag/TagDetection.cs" Link="Production/TagDetection.cs" />
+    <Compile Include="$(QuestXSource)/Core/QuestXConstants.cs" Link="Production/QuestXConstants.cs" />
+    <Compile Include="$(QuestXSource)/Native/NTCore/PubSubOptions.cs" Link="Production/PubSubOptions.cs" />
+    <Compile Include="$(QuestXSource)/Native/NTCore/NtCoreNatives.cs" Link="Production/NtCoreNatives.cs" />
+    <Compile Include="$(QuestXSource)/Logging/QueuedLogger.cs" Link="Production/QueuedLogger.cs" />
     <PackageReference Include="Google.Protobuf" Version="3.35.1" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+    <PackageReference Include="Grpc.Tools" Version="2.72.0" PrivateAssets="all" />
   </ItemGroup>
 </Project>

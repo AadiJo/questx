@@ -6,12 +6,11 @@ Run from the repository root with .NET 8+:
 dotnet run -c Release --project tests/poselib-packing-checks/PoseLibPackingChecks.csproj
 ```
 
-Like `tests/measurement-checks`, this project needs the generated C# geometry protobuf
-sources in `unity/Assets/QuestX/Generated` (see the localization CI workflow).
+The build generates the C# geometry protobuf classes from `protos/` itself.
 
 The project links the production field layout, solver, geometry, quality, covariance,
-and result conversion. Small stand-ins replace Unity/Meta types, file locations, logging,
-and the detector adapter. A managed PoseLib stand-in captures native-call arguments and
+result conversion, constants, and logger. Small stand-ins replace Unity/Meta types, file
+locations, and the detector adapter. A managed PoseLib stand-in captures native-call arguments and
 returns either an error or an identity pose. This checks packing and post-solve behavior;
 it does not test native PoseLib, interop, Unity/IL2CPP, or headset frame rate.
 

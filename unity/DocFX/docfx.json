@@ -3,7 +3,7 @@
     {
       "src": [
         {
-          "files": ["QuestX.csproj"],
+          "files": ["QuestX.Portable.csproj", "QuestX.csproj"],
           "src": "../"
         }
       ],

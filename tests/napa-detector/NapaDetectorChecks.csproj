@@ -8,18 +8,18 @@
     <NuGetAudit>false</NuGetAudit>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../unity/Assets/QuestX/Camera/GrayscaleConversion.cs" Link="Linked/GrayscaleConversion.cs" />
-    <Compile Include="../../unity/Assets/QuestX/Native/AprilTag/AprilTagDetection.cs" Link="Linked/AprilTagDetection.cs" />
-    <Compile Include="../../unity/Assets/QuestX/Native/AprilTag/AprilTagDetectionResults.cs" Link="Linked/AprilTagDetectionResults.cs" />
-    <Compile Include="../../unity/Assets/QuestX/Native/AprilTag/AprilTagDetector.cs" Link="Linked/AprilTagDetector.cs" />
-    <Compile Include="../../unity/Assets/QuestX/Native/AprilTag/AprilTagFamily.cs" Link="Linked/AprilTagFamily.cs" />
-    <Compile Include="../../unity/Assets/QuestX/Native/AprilTag/AprilTagNatives.cs" Link="Linked/AprilTagNatives.cs" />
-    <Compile Include="../../unity/Assets/QuestX/Native/AprilTag/ImageU8.cs" Link="Linked/ImageU8.cs" />
-    <Compile Include="../../unity/Assets/QuestX/Native/AprilTag/ITagDetector.cs" Link="Linked/ITagDetector.cs" />
-    <Compile Include="../../unity/Assets/QuestX/Native/AprilTag/TagDetection.cs" Link="Linked/TagDetection.cs" />
-    <Compile Include="../../unity/Assets/QuestX/Native/Napa/NapaCore.cs" Link="Linked/NapaCore.cs" />
-    <Compile Include="../../unity/Assets/QuestX/Native/Napa/NapaNatives.cs" Link="Linked/NapaNatives.cs" />
-    <Compile Include="../../unity/Assets/QuestX/Native/Napa/NapaTagDetector.cs" Link="Linked/NapaTagDetector.cs" />
+    <Compile Include="$(QuestXSource)/Unity/Camera/GrayscaleConversion.cs" Link="Linked/GrayscaleConversion.cs" />
+    <Compile Include="$(QuestXSource)/Native/AprilTag/AprilTagDetection.cs" Link="Linked/AprilTagDetection.cs" />
+    <Compile Include="$(QuestXSource)/Native/AprilTag/AprilTagDetectionResults.cs" Link="Linked/AprilTagDetectionResults.cs" />
+    <Compile Include="$(QuestXSource)/Unity/Native/AprilTag/AprilTagDetector.cs" Link="Linked/AprilTagDetector.cs" />
+    <Compile Include="$(QuestXSource)/Native/AprilTag/AprilTagFamily.cs" Link="Linked/AprilTagFamily.cs" />
+    <Compile Include="$(QuestXSource)/Native/AprilTag/AprilTagNatives.cs" Link="Linked/AprilTagNatives.cs" />
+    <Compile Include="$(QuestXSource)/Unity/Native/AprilTag/ImageU8.cs" Link="Linked/ImageU8.cs" />
+    <Compile Include="$(QuestXSource)/Unity/Native/AprilTag/ITagDetector.cs" Link="Linked/ITagDetector.cs" />
+    <Compile Include="$(QuestXSource)/Native/AprilTag/TagDetection.cs" Link="Linked/TagDetection.cs" />
+    <Compile Include="$(QuestXSource)/Native/Napa/NapaCore.cs" Link="Linked/NapaCore.cs" />
+    <Compile Include="$(QuestXSource)/Native/Napa/NapaNatives.cs" Link="Linked/NapaNatives.cs" />
+    <Compile Include="$(QuestXSource)/Unity/Native/Napa/NapaTagDetector.cs" Link="Linked/NapaTagDetector.cs" />
   </ItemGroup>
   <!-- The same Editor binaries Unity loads; the checks run on Windows x64. -->
   <ItemGroup>

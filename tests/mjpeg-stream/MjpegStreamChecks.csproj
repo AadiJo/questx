@@ -5,6 +5,7 @@
     <NuGetAudit>false</NuGetAudit>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../unity/Assets/QuestX/WebServer/Providers/MjpegStream.cs" Link="Production/MjpegStream.cs" />
+    <!-- Production code, built exactly as Unity's QuestX.Portable assembly. -->
+    <ProjectReference Include="../portable/QuestX.Portable.csproj" />
   </ItemGroup>
 </Project>

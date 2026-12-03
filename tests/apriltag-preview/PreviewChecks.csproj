@@ -6,9 +6,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../unity/Assets/QuestX/AprilTag/AprilTagOverlay.cs" Link="AprilTagOverlay.cs" />
-    <Compile Include="../../unity/Assets/QuestX/AprilTag/AprilTagPreviewEncoder.cs" Link="AprilTagPreviewEncoder.cs" />
-    <Compile Include="../../unity/Assets/QuestX/Camera/CameraOrientation.cs" Link="CameraOrientation.cs" />
-    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+    <!-- Production code, built exactly as Unity's QuestX.Portable assembly. -->
+    <ProjectReference Include="../portable/QuestX.Portable.csproj" />
   </ItemGroup>
 </Project>

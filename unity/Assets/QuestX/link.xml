@@ -1,0 +1,5 @@
+<linker>
+  <!-- Keep every QuestX.Portable type. JSON.NET and sqlite-net reach config, overlay and
+       scene DTOs through reflection, which IL2CPP stripping cannot see. -->
+  <assembly fullname="QuestX.Portable" preserve="all" />
+</linker>

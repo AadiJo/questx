@@ -15,13 +15,6 @@ namespace Meta.XR
         }
     }
 }
-namespace QuestX.Core
-{
-    public static class QuestXConstants
-    {
-        public static class AprilTag { public const double TAG_SIZE_METERS = 0.1651; }
-    }
-}
 namespace QuestX.Utils
 {
     public static class FileManager
@@ -29,12 +22,6 @@ namespace QuestX.Utils
         public static string Root;
         public static string GetCustomFieldLayoutDir() => Root;
         public static string GetStaticFilesPath(string path) => Root;
-    }
-    public static class QueuedLogger
-    {
-        public static void Log(string message) { }
-        public static void LogError(string message) { }
-        public static void LogWarning(string message) { }
     }
 }
 namespace QuestX.Native.AprilTag
