@@ -109,7 +109,7 @@ curl -X POST http://<quest-ip>:5801/api/config \
   -d '{"teamNumber": 1234, "enablePassthroughStream": true}'
 ```
 
-The whole request is validated before anything is saved. Invalid values return 400 with a message naming the problem, for example an unsupported camera orientation or preview scale, an out-of-range `robotToQuest`, an unsupported detector mode, or an unknown field layout. Success returns `{ "success": true, "message": "Configuration updated" }`.
+The server checks and saves fields one at a time, so a request is not all-or-nothing. An invalid value returns 400 with a message naming the problem, for example an unsupported camera orientation or preview scale, an out-of-range `robotToQuest`, an unsupported detector camera mode or tag count, or an unknown field layout. Fields the server handled before the invalid one stay saved. Inside `aprilTagDetectorMode`, an unknown `fieldLayoutFile` or an out-of-range `detector` returns 400 after the rest of the detector mode is saved. After a 400, read the configuration back with `GET /api/config`. Success returns `{ "success": true, "message": "Configuration updated" }`.
 
 ### `POST /api/reset-config`
 
