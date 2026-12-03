@@ -150,7 +150,7 @@ A Limelight-style view of the latest AprilTag measurement, for dashboards and co
 | `fieldLayout`, `layoutLoaded`, `layoutTagCount` | Loaded field layout file, whether it loaded, and its tag count, 3 Hz. |
 | `poseReference` | A string describing the pose frames. |
 
-Like Limelight, `botpose_wpiblue`, `headsetpose_wpiblue`, and `rawfiducials` carry the publication time as their NetworkTables timestamp. Subtract the latency (index 6) once to get the capture time. The measurement topics above carry the capture time instead.
+Like Limelight, `botpose_wpiblue`, `headsetpose_wpiblue`, and `rawfiducials` carry the publication time as their NetworkTables timestamp. Subtract the latency once to get the capture time. The latency is index 6 of the two pose arrays. `rawfiducials` has no latency value, so use `latencyMilliseconds` for it. The measurement topics above carry the capture time instead.
 
 ## Camera topics
 
