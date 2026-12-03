@@ -1,66 +1,51 @@
 # Network telemetry checks
 
-Run from the repository root with .NET 8+:
+Checks what `NetworkTableConnection` writes to NetworkTables, in what order, and that worker and
+main-thread publishing never see a half-written measurement.
+
+The project compiles the production `NetworkTableConnection.cs`, `MeasurementTelemetry.cs`, and
+`LimelightTelemetry.cs` with the real topic constants and generated protobuf messages. It reuses
+the `tests/measurement-checks` project for geometry, covariance, and wire-format classes.
+`Stubs.cs` replaces NTCore, configuration events, camera-source creation, logging, Unity's
+application version, and the local address source, so the checks record writes instead of
+performing native or network I/O.
+
+## Run
+
+Generate the C# protobuf classes in `unity/Assets/QuestX/Generated` first (see
+`tests/measurement-checks/README.md`). Then, from the repository root with .NET 8:
 
 ```sh
 dotnet run --project tests/network-telemetry/NetworkTelemetryChecks.csproj -c Release
 ```
 
-The suite compiles the actual `NetworkTableConnection`, `MeasurementTelemetry`, and
-`LimelightTelemetry`, the production topic constants, and generated protobuf messages.
-It references the existing measurement-checks project for the real geometry, covariance,
-measurement, wire-format, and Limelight-format classes; no new package is required.
-Generate the C# messages in `unity/Assets/QuestX/Generated` first, as described in
-`tests/measurement-checks/README.md` (this suite also needs `Data.cs` and `Commands.cs`).
+CI runs this in the `measurement-roundtrip` job of `.github/workflows/localization-checks.yml`.
 
-Only NTCore, Unity's application version, configuration events, camera-source creation,
-logging, and the local address source are portable stand-ins. Address lookup behavior has
-its own `tests/network-address` suite; these checks never perform DNS or native I/O.
+## What it checks
 
-Coverage:
+- **Write traces.** Five scenarios record every publisher call and flush: path, timestamp, value
+  (doubles by exact bits, protobufs as bytes), order, and return value. Their SHA-256 digests must
+  match `Baseline.json`. The scenarios cover no sample yet, 10 Hz telemetry gating, the 250 ms
+  Limelight freshness limit, heartbeat, diagnostics, the v1 to v4 and Limelight outputs, failed v4
+  writes and their log throttling, failed VIO writes, changing tag counts, and sequence and capture
+  values wider than 32 bits.
+- **Consistency under concurrency.** Gates pause the worker or the main thread partway through a
+  publication. Each telemetry tick must see the whole previous measurement or the whole new one,
+  never a mix, including when a v4 write fails. Main-thread writes must not wait on the worker's
+  publication lock, and concurrent workers must keep their batches and sequence order intact.
 
-- Five complete before/after write traces: 915 publisher calls and flushes. Each trace
-  includes path, explicit timestamp, complete value, order, and return success/failure.
-  Doubles are encoded as their exact IEEE bits; actual protobuf messages are serialized
-  to bytes. The stored SHA-256 digests cover no sample, 10 Hz gating, freshness at and
-  beyond 250 ms, heartbeat, diagnostics, v1/v2/v3/v4 and Limelight output, failed v4
-  counts/log throttling/recovery, failed VIO, changing tag counts, repeated calls,
-  future capture timestamps, and sequence/capture values wider than 32 bits.
-- Gated worker writes at v1, v2, v3, v4, and the first/last Limelight publication.
-  Main-thread VIO must reach Flush, and diagnostics must complete, before releasing
-  any gate. Each tick must see the entire previous completed snapshot, then the new
-  snapshot after release, including a failed v4 publication and the no-sample case.
-- Gated main telemetry while the worker publishes successive distinguishable samples,
-  reuses and resizes its buffers, and fails v4. The held tick must retain its old
-  sequence, pose, tag arrays, count, and Limelight freshness together; the next tick
-  must see the latest completed sample. This also proves main native writes do not
-  hold the worker publication lock.
-- Gated diagnostics while worker and VIO publication complete, and concurrent worker
-  callers that must preserve complete publication batches and sequence ordering.
+These checks do not run Unity scheduling, IL2CPP, or native NTCore, and they say nothing about
+timing on a headset.
 
-The diagnostics caller still owns its 3 Hz scheduling; these tests verify that every
-invocation produces the same six writes. They do not execute Unity scheduling or NTCore.
-All concurrency gates and joins have bounded timeouts. No telemetry tick is skipped.
+## Options
 
-`Baseline.json` was recorded by compiling the pre-refactor production files, captured
-before editing under `work/optimization-implement/telemetry/before`. The fixture poses
-use exact unit quaternions to avoid platform-dependent arbitrary-angle trig rounding.
-To inspect complete current traces rather than digests:
+| Argument | Effect |
+| --- | --- |
+| `--trace <file>` | Write the full current traces instead of digests, for inspection. |
+| `--baseline <file>` | Record digests and a `.traces.json` sidecar. |
+| `--expect-worker-blocking` | Assert the old behavior where VIO `Flush` waited on the worker; use with old sources. |
+| `--allocation` | Measure managed allocation over 1,000 publications of a two-tag sample. |
 
-```sh
-dotnet run --project tests/network-telemetry/NetworkTelemetryChecks.csproj -c Release -- --trace /tmp/telemetry-traces.json
-```
-
-To reproduce the before/after comparison with an explicitly preserved old source
-folder, set `-p:NetworkSource=/absolute/path/to/before`. With those old sources,
-`--baseline /tmp/telemetry-baseline.json` records hashes plus a `.traces.json` sidecar,
-and `--expect-worker-blocking` demonstrates the original VIO Flush dependency using
-the actual connection class. Never regenerate the checked-in baseline from changed
-production code just to make a failing test pass.
-
-`--allocation` disables NT recording and measures managed allocation over 1,000 warmed
-publications of an existing two-tag sample. On the local .NET runtime the snapshot adds
-320 bytes per measurement: one object plus one owned array of `26 + 2 * tagCount`
-doubles. It adds no per-corner/pixel allocation and no snapshot allocation per VIO tick.
-This is allocation accounting and a blocking-order regression suite, not headset timing,
-IL2CPP, transport delivery, or native NTCore validation.
+`-p:NetworkSource=<dir>` compiles the three production files from another directory, for comparing
+against an older version. Only regenerate `Baseline.json` when a change to the published output is
+intended, and review the trace differences first.

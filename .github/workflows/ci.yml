@@ -1,7 +1,9 @@
 name: CI
 
 on:
-  pull_request_target:
+  # Not pull_request_target: GitHub blocks it on public repositories, and these jobs check out the
+  # PR head, which must not run with repository secrets.
+  pull_request:
     branches: [main]
   push:
     branches: [main]

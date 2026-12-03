@@ -13,7 +13,7 @@ import axios from "axios";
  */
 async function githubReleasesPlugin(context, options) {
     const {
-        repository = 'QuestX/QuestX',
+        repository = 'AadiJo/questx',
         monthsToCheck = 3,
         defaultCount = 0, // Default value if API fails
     } = options || {};

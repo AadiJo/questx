@@ -10,13 +10,16 @@ This page describes how field layout data is loaded and how QuestX interfaces wi
 
 ### Loading
 
-The field layout is loaded during `QuestX.Awake()` from a JSON file in `StreamingAssets/apriltag/fieldlayouts/`. The filename is currently **hardcoded**:
+`QuestX.Awake()` reads `Config.AprilTagFieldLayoutFile` (default `2026-rebuilt-welded.json`) and loads that file once at startup:
 
 ```csharp
-await aprilTagFieldLayout.LoadJsonFromFileAsync("2026-rebuilt-welded.json");
+string requestedFieldLayout = await configManager.GetAprilTagFieldLayoutFileAsync();
+await aprilTagFieldLayout.LoadJsonFromFileAsync(requestedFieldLayout);
 ```
 
-To use a different field layout, this line must be edited and the app rebuilt.
+`LoadJsonFromFileAsync` looks in the custom layouts directory (`<persistentDataPath>/apriltag/fieldlayouts-custom/`) first, then in the bundled `StreamingAssets/apriltag/fieldlayouts/` directory. Bundled layouts are listed in `QuestXConstants.AprilTag.BUNDLED_FIELD_LAYOUTS`, because Android cannot enumerate StreamingAssets; add new bundled files there. If the file is missing or invalid, no layout is loaded and the detector reports it in its diagnostics.
+
+Teams select a layout and upload, rename, or delete custom layouts from the web interface (see [Web API → Field layouts](../3-api-reference/1-web-api.md#field-layouts)). A custom name cannot match a bundled name. A new selection takes effect on the next app restart, so measurements never mix two field definitions.
 
 ### JSON Format
 
@@ -39,13 +42,7 @@ The layout file follows the WPILib field layout format. Each tag entry contains:
 
 ### Tag Size
 
-The physical tag size (the black square of the tag36h11 family) is hardcoded:
-
-```csharp
-new AprilTagFieldLayout(0.1651)  // meters
-```
-
-This value is specific to FRC competition fields. If using different-sized tags, this constructor argument must be changed.
+The physical tag size (the black square of the tag36h11 family) is `QuestXConstants.AprilTag.TAG_SIZE_METERS` (0.1651 m), the 2025 and 2026 FRC size. It is not part of the layout file; for tags of a different size, change the constant and rebuild.
 
 ### 3D Corner Computation
 
