@@ -325,7 +325,11 @@ namespace QuestX.Core
 
             var aprilTagFieldLayout = new AprilTagFieldLayout();
             string requestedFieldLayout = await configManager.GetAprilTagFieldLayoutFileAsync();
-            await aprilTagFieldLayout.LoadJsonFromFileAsync(requestedFieldLayout);
+            string fieldLayoutPath = await FileManager.LocateFieldLayoutAsync(requestedFieldLayout);
+            if (fieldLayoutPath != null)
+            {
+                aprilTagFieldLayout.TryLoadFromFile(fieldLayoutPath);
+            }
             aprilTagManager = new AprilTagManager(
                 configManager,
                 cameraAccess,

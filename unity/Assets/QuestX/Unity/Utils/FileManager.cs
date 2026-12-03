@@ -87,6 +87,43 @@ namespace QuestX.Utils
         }
 
         /// <summary>
+        /// Finds a field-layout JSON by file name. The user-uploaded "custom" directory
+        /// (<see cref="GetCustomFieldLayoutDir"/>) is checked first; otherwise the bundled
+        /// <c>StreamingAssets/apriltag/fieldlayouts/</c> copy is used, extracted from the APK
+        /// on Android. Bundled-name shadowing is rejected at upload time, so this order does
+        /// not let a custom file silently override a bundled one.
+        /// </summary>
+        /// <param name="fileName">The file name to find (must include extension)</param>
+        /// <returns>The path to read, or null when the bundled file could not be extracted.
+        /// The path may not exist; the loader reports a missing file.</returns>
+        public static async Task<string> LocateFieldLayoutAsync(string fileName)
+        {
+            string customPath = Path.Combine(GetCustomFieldLayoutDir(), fileName);
+            if (File.Exists(customPath))
+            {
+                return customPath;
+            }
+
+            string bundledDir = GetStaticFilesPath("apriltag/fieldlayouts");
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                await ExtractAndroidFileAsync(fileName, "apriltag/fieldlayouts", bundledDir);
+            }
+            catch (System.Exception ex)
+            {
+                QueuedLogger.LogError(
+                    $"Failed to extract bundled field layout '{fileName}' from APK: {ex.Message}"
+                );
+                return null;
+            }
+#else
+            await Task.CompletedTask;
+#endif
+            return Path.Combine(bundledDir, fileName);
+        }
+
+        /// <summary>
         /// Returns the directory where user-uploaded AprilTag field-layout JSONs live.
         /// Always under <see cref="Application.persistentDataPath"/> (writable on every
         /// platform, persisted across app updates). Creates the directory on first call.
