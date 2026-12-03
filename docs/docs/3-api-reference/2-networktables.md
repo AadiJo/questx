@@ -101,8 +101,8 @@ Consecutive reports share a keyframe, so they are not independent. The estimator
 
 | Topic | Type | Rate | Contents |
 | --- | --- | --- | --- |
-| `/QuestX/deviceData` | protobuf `ProtobufQuestXDeviceData` | 3 Hz | `battery_percent` and `tracking_lost_counter` (tracked-to-untracked transitions since app start). |
-| `/QuestX/batteryPercent` | `int` | 3 Hz | Battery percentage, 0–100. |
+| `/QuestX/deviceData` | protobuf `ProtobufQuestXDeviceData` | 3 Hz | `battery_percent` (same value as `/QuestX/batteryPercent`) and `tracking_lost_counter` (tracked-to-untracked transitions since app start). |
+| `/QuestX/batteryPercent` | `int` | 3 Hz | Battery percentage, 0–100, or -1 when the headset does not report a level. |
 | `/QuestX/version` | `string` | Once at startup | The app's `Application.version`. |
 | `/QuestX/webUrl` | `string` | On change, checked at 3 Hz | Web dashboard URL, for example `http://10.TE.AM.x:5801`. Empty while the headset has no IPv4 address. |
 | `/QuestX/response` | protobuf `ProtobufQuestXCommandResponse` | Once per command | `command_id`, `success`, and `error_message` on failure. |
