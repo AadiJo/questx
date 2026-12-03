@@ -190,7 +190,7 @@ namespace QuestX.QuestX.AprilTag
         /// </summary>
         private bool intrinsicsStale = true;
         private Vector2Int cachedIntrinsicsResolution;
-        private PassthroughCameraAccess.CameraIntrinsics cachedIntrinsics;
+        private CameraIntrinsics cachedIntrinsics;
         private int cachedIntrinsicsVersion;
 
         private readonly object diagnosticsLock = new object();
@@ -267,7 +267,10 @@ namespace QuestX.QuestX.AprilTag
             this.configManager = configManager;
             this.aprilTagFieldLayout = aprilTagFieldLayout;
             this.coroutineHost = coroutineHost;
-            poseLibSolver = new PoseLibSolver(aprilTagFieldLayout, cameraAccess.Intrinsics);
+            poseLibSolver = new PoseLibSolver(
+                aprilTagFieldLayout,
+                cameraAccess.Intrinsics.ToPortable()
+            );
             captureOverridePath = Path.Combine(
                 Application.persistentDataPath,
                 "capture-backend.txt"
@@ -349,7 +352,7 @@ namespace QuestX.QuestX.AprilTag
             public double CapturedAtMs;
             public int Width;
             public int Height;
-            public PassthroughCameraAccess.CameraIntrinsics Intrinsics;
+            public CameraIntrinsics Intrinsics;
             public int IntrinsicsVersion;
             public Pose LensOffset;
             public HashSet<int> IgnoredIds;
@@ -413,7 +416,7 @@ namespace QuestX.QuestX.AprilTag
 
                 // The worker applies these to PoseLib before solving the next frame that
                 // carries this version.
-                cachedIntrinsics = cameraAccess.Intrinsics;
+                cachedIntrinsics = cameraAccess.Intrinsics.ToPortable();
                 cachedIntrinsicsVersion++;
                 cachedIntrinsicsResolution = new Vector2Int(targetWidth, targetHeight);
                 intrinsicsStale = false;
@@ -1918,8 +1921,7 @@ namespace QuestX.QuestX.AprilTag
                 currentResolution,
                 configuredFramerate
             );
-            var intrinsics = camera.Intrinsics;
-            cachedIntrinsics = intrinsics;
+            cachedIntrinsics = camera.Intrinsics.ToPortable();
             cachedIntrinsicsVersion++;
             cachedIntrinsicsResolution = currentResolution;
             intrinsicsStale = false;
@@ -1942,7 +1944,7 @@ namespace QuestX.QuestX.AprilTag
             nativeSession.Thread.Start(nativeSession);
             QueuedLogger.Log(
                 $"AprilTag camera {camera.CameraId} streaming {camera.Resolution.x}x{camera.Resolution.y} at {camera.Fps} fps "
-                    + $"(f=({intrinsics.FocalLength.x:F2}, {intrinsics.FocalLength.y:F2}) c=({intrinsics.PrincipalPoint.x:F2}, {intrinsics.PrincipalPoint.y:F2}))"
+                    + $"(f=({cachedIntrinsics.FocalLengthX:F2}, {cachedIntrinsics.FocalLengthY:F2}) c=({cachedIntrinsics.PrincipalPointX:F2}, {cachedIntrinsics.PrincipalPointY:F2}))"
             );
         }
 
@@ -2051,7 +2053,7 @@ namespace QuestX.QuestX.AprilTag
             slot.CapturedAtMs = now - exposureAgeSeconds * 1000.0;
             slot.Width = frame.width;
             slot.Height = frame.height;
-            slot.Intrinsics = session.Camera.Intrinsics;
+            slot.Intrinsics = session.Camera.Intrinsics.ToPortable();
             slot.IntrinsicsVersion = session.IntrinsicsVersion;
             slot.LensOffset = session.Camera.Intrinsics.LensOffset;
             slot.IgnoredIds = ignoredIdSet;

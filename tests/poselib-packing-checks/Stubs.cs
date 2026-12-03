@@ -1,29 +1,7 @@
 using System.Collections.Generic;
 
-// Only platform and native-call boundaries are replaced. Layout, packing, geometry,
-// quality, covariance and result conversion all compile from the production sources.
-namespace UnityEngine { }
-namespace QuestX.Camera { }
-namespace Meta.XR
-{
-    public class PassthroughCameraAccess
-    {
-        public struct CameraIntrinsics
-        {
-            public (float x, float y) FocalLength, PrincipalPoint;
-            public (int x, int y) SensorResolution;
-        }
-    }
-}
-namespace QuestX.Utils
-{
-    public static class FileManager
-    {
-        public static string Root;
-        public static string GetCustomFieldLayoutDir() => Root;
-        public static string GetStaticFilesPath(string path) => Root;
-    }
-}
+// Only native-call boundaries are replaced. Layout, packing, geometry, quality,
+// covariance and result conversion all compile from the production sources.
 namespace QuestX.Native.AprilTag
 {
     public struct Point2D

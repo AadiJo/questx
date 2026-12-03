@@ -1,13 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
-using Meta.XR;
 using QuestX.Camera;
 using QuestX.Native.AprilTag;
 using QuestX.QuestX.AprilTag;
 using QuestX.QuestX.Native.PoseLib;
 using QuestX.Utils;
-using UnityEngine;
 
 namespace QuestX.Native.PoseLib
 {
@@ -21,7 +19,7 @@ namespace QuestX.Native.PoseLib
         private const double RansacThresholdPixels = 12;
 
         // Cached camera intrinsics. These MUST be refreshed via RefreshIntrinsics()
-        // whenever the camera resolution changes (the Meta SDK exposes intrinsics
+        // whenever the camera resolution changes (the camera reports intrinsics
         // per-resolution: focal length, principal point, and sensor resolution all
         // change when RequestedResolution changes). Solving with stale intrinsics
         // produces a pose that's silently wrong by 5-50 cm.
@@ -30,10 +28,7 @@ namespace QuestX.Native.PoseLib
         private int resolutionY;
         private readonly AprilTagFieldLayout fieldLayout;
 
-        public PoseLibSolver(
-            AprilTagFieldLayout fieldLayout,
-            PassthroughCameraAccess.CameraIntrinsics intrinsics
-        )
+        public PoseLibSolver(AprilTagFieldLayout fieldLayout, CameraIntrinsics intrinsics)
         {
             this.fieldLayout = fieldLayout;
             RefreshIntrinsics(intrinsics);
@@ -49,17 +44,17 @@ namespace QuestX.Native.PoseLib
         /// <c>AprilTagManager.OnAprilTagDetectorModeChanged</c> after the camera arbiter
         /// has applied a new resolution. The next solve uses the refreshed values.
         /// </summary>
-        public void RefreshIntrinsics(PassthroughCameraAccess.CameraIntrinsics intrinsics)
+        public void RefreshIntrinsics(CameraIntrinsics intrinsics)
         {
             intrinsicsArray = new double[]
             {
-                intrinsics.FocalLength.x,
-                intrinsics.FocalLength.y,
-                intrinsics.PrincipalPoint.x,
-                intrinsics.PrincipalPoint.y,
+                intrinsics.FocalLengthX,
+                intrinsics.FocalLengthY,
+                intrinsics.PrincipalPointX,
+                intrinsics.PrincipalPointY,
             };
-            resolutionX = intrinsics.SensorResolution.x;
-            resolutionY = intrinsics.SensorResolution.y;
+            resolutionX = intrinsics.Width;
+            resolutionY = intrinsics.Height;
         }
 
         public PoseLibResult PoseLibSolve(AprilTagDetectionResults detections)
