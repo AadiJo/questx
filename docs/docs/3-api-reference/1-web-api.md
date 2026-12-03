@@ -89,7 +89,7 @@ Default values:
 | `robotToQuest` | Headset center-eye pose in the robot frame: meters and degrees, WPILib axes. Translations are limited to ±2 m, angles to ±180°. |
 | `streamMode` | Passthrough stream resolution, frame rate, and JPEG quality (1–100). |
 | `enableAprilTagDetector` | Run the AprilTag detector. |
-| `aprilTagDetectorMode.mode` | Detection mode. Only 0 (traditional) is accepted. |
+| `aprilTagDetectorMode.mode` | Detection mode. Always send 0 (traditional), the only implemented mode. The server does not check this value. |
 | `aprilTagDetectorMode.width`, `height`, `framerate` | Detector camera mode. Must be one of `GET /api/apriltag-video-modes`. |
 | `aprilTagDetectorMode.ignoredIds` | Tag IDs dropped before solving. |
 | `aprilTagDetectorMode.maxDistance` | Maximum tag distance in meters. |
