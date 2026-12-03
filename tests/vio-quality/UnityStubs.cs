@@ -141,5 +141,3 @@ namespace QuestX.Core
         public Vec3d Offset = new(.2, .3, .4);
     }
 }
-namespace QuestX.Utils { public static class QueuedLogger { public static void LogWarning(string message) { } } }
-namespace QuestX.Native.NTCore { public struct PubSubOptions { public static PubSubOptions AllDefault => default; } }

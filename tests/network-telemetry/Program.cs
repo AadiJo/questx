@@ -17,6 +17,14 @@ internal static class Program
     const string V4 = QuestXConstants.Topics.APRIL_TAG_DATA_V4;
     static int assertions;
     static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
+    // Warnings the production logger has flushed, one item per occurrence (the logger folds
+    // repeats into one entry's Count).
+    static readonly System.Collections.Concurrent.ConcurrentQueue<string> warnings = new();
+    static IEnumerable<string> Warnings()
+    {
+        QueuedLogger.Flush();
+        return warnings;
+    }
     static void Check(bool condition, string message)
     {
         if (!condition) throw new Exception(message);
@@ -27,7 +35,8 @@ internal static class Program
         var c = new NetworkTableConnection(new ConfigStub());
         var nt = NtInstance.LastCreated;
         nt.Writes.Clear();
-        QueuedLogger.Warnings.Clear();
+        QueuedLogger.Flush();
+        warnings.Clear();
         return (c, nt);
     }
     static AprilTagMeasurement Sample(int seed, int count = 2, long capture = 900_000)
@@ -105,7 +114,7 @@ internal static class Program
                 c.PublishAprilTagData(Sample(i + 2, i % 3, nt.Clock - 50_000)); Vio(c);
             }
             Check(c.AprilTagPublishCount == 1 && c.AprilTagV4PublishFailureCount == 5, "failed v4 counts");
-            Check(QueuedLogger.Warnings.Count(w => w.StartsWith("AprilTag v4")) == 3, "failure warning powers of two");
+            Check(Warnings().Count(w => w.StartsWith("AprilTag v4")) == 3, "failure warning powers of two");
             nt.Accept = _ => true;
             nt.Clock += 100_000; c.PublishAprilTagData(Sample(8, 3, nt.Clock - 50_000)); Vio(c);
             Check(c.AprilTagPublishCount == 2 && c.AprilTagV4PublishFailureCount == 5, "recovery counts");
@@ -132,6 +141,11 @@ internal static class Program
 
     static int Main(string[] args)
     {
+        QueuedLogger.Initialize(entry =>
+        {
+            if (entry.Level != QueuedLogger.LogLevel.WARNING) return;
+            for (int i = 0; i < entry.Count; i++) warnings.Enqueue(entry.Message);
+        });
         if (args.Length == 1 && args[0] == "--allocation")
         {
             var (c, nt) = Create();

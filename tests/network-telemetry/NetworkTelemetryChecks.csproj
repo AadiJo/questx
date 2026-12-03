@@ -3,17 +3,27 @@
     <OutputType>Exe</OutputType>
     <TargetFramework>net8.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <NuGetAudit>false</NuGetAudit>
-    <NetworkSource Condition="'$(NetworkSource)' == ''">../../unity/Assets/QuestX/Network</NetworkSource>
+    <!-- Override both with an old checkout's folders to record before/after traces (see README). -->
+    <NetworkSource Condition="'$(NetworkSource)' == ''">$(QuestXSource)/Network</NetworkSource>
+    <ConnectionSource Condition="'$(ConnectionSource)' == ''">$(QuestXSource)/Unity/Network</ConnectionSource>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../measurement-checks/MeasurementChecks.csproj" />
-    <Compile Include="$(NetworkSource)/NetworkTableConnection.cs" Link="Production/NetworkTableConnection.cs" />
+    <!-- The portable app code, minus the NTCore boundary and address/camera sources that
+         Stubs.cs replaces, and minus the telemetry pair taken from NetworkSource below. -->
+    <Compile Include="$(QuestXSource)/**/*.cs" Exclude="$(QuestXSource)/Unity/**;$(QuestXSource)/Generated/**;$(QuestXSource)/Native/NTCore/**;$(QuestXSource)/Network/NtCameraSource.cs;$(QuestXSource)/Network/LocalAddressMonitor.cs;$(QuestXSource)/Network/MeasurementTelemetry.cs;$(QuestXSource)/Network/LimelightTelemetry.cs" LinkBase="Production" />
     <Compile Include="$(NetworkSource)/MeasurementTelemetry.cs" Link="Production/MeasurementTelemetry.cs" />
     <Compile Include="$(NetworkSource)/LimelightTelemetry.cs" Link="Production/LimelightTelemetry.cs" />
-    <Compile Include="../../unity/Assets/QuestX/Core/QuestXConstants.cs" Link="Production/QuestXConstants.cs" />
-    <Compile Include="../../unity/Assets/QuestX/Generated/Data.cs" Link="Generated/Data.cs" />
-    <Compile Include="../../unity/Assets/QuestX/Generated/Commands.cs" Link="Generated/Commands.cs" />
+    <Compile Include="$(ConnectionSource)/NetworkTableConnection.cs" Link="Production/NetworkTableConnection.cs" />
+    <Protobuf Include="$(ProtoSource)/*.proto" ProtoRoot="$(ProtoSource)" GrpcServices="None" />
     <None Include="Baseline.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="EmbedIO" Version="3.5.2" />
+    <PackageReference Include="Google.Protobuf" Version="3.35.1" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+    <PackageReference Include="sqlite-net-pcl" Version="1.11.285" />
+    <PackageReference Include="Grpc.Tools" Version="2.72.0" PrivateAssets="all" />
   </ItemGroup>
 </Project>

@@ -281,7 +281,7 @@ namespace QuestX.Core
         {
             mainThreadContext = SynchronizationContext.Current;
             mainThreadId = Thread.CurrentThread.ManagedThreadId;
-            QueuedLogger.Initialize();
+            QueuedLogger.Initialize(UnityLogSink.Write);
             FileManager.Initialize();
             // Disable stack traces for Log-level logging
             Application.SetStackTraceLogType(LogType.Log, StackTraceLogType.None);

@@ -7,6 +7,8 @@ on:
       - '.github/**'
       - 'protos/**'
       - 'questx-lib/**'
+      - 'tests/Directory.Build.props'
+      - 'tests/portable/**'
       - 'tests/measurement-checks/**'
       - 'tests/frame-worker/**'
       - 'tests/mjpeg-stream/**'
@@ -26,6 +28,8 @@ on:
       - '.github/**'
       - 'protos/**'
       - 'questx-lib/**'
+      - 'tests/Directory.Build.props'
+      - 'tests/portable/**'
       - 'tests/measurement-checks/**'
       - 'tests/frame-worker/**'
       - 'tests/mjpeg-stream/**'
@@ -48,15 +52,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build-proto-csharp:
-    uses: ./.github/workflows/reusable-build-proto-csharp.yml
-
   build-proto-java:
     uses: ./.github/workflows/reusable-build-proto-java.yml
 
   measurement-roundtrip:
     name: C# to Java measurement checks
-    needs: [build-proto-csharp, build-proto-java]
+    needs: [build-proto-java]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -65,7 +66,9 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
           sparse-checkout: |
+            protos
             questx-lib
+            tests/portable
             tests/measurement-checks
             tests/frame-worker
             tests/mjpeg-stream
@@ -91,15 +94,12 @@ jobs:
 
       - uses: actions/download-artifact@v5
         with:
-          pattern: questx-proto-csharp-*
-          merge-multiple: true
-          path: unity/Assets/QuestX/Generated
-
-      - uses: actions/download-artifact@v5
-        with:
           pattern: questx-proto-java-*
           merge-multiple: true
           path: questx-lib/src/main/java/gg/questx/questx/protos/generated
+
+      - name: Build the portable app assembly without Unity
+        run: dotnet build --configuration Release tests/portable/QuestX.Portable.csproj
 
       - name: Check covariance and regenerate wire fixtures with the C# encoder
         run: dotnet run --configuration Release --project tests/measurement-checks/MeasurementChecks.csproj -- --export-fixtures

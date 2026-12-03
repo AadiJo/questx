@@ -2,6 +2,7 @@
     "name": "QuestX",
     "rootNamespace": "QuestX",
     "references": [
+        "QuestX.Portable",
         "Unity.TextMeshPro",
         "Unity.InputSystem",
         "Oculus.VR",

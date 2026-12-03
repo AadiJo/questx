@@ -108,15 +108,6 @@ namespace QuestX.Network
         public void Poll() { }
     }
 }
-namespace QuestX.Utils
-{
-    public static class QueuedLogger
-    {
-        public static readonly ConcurrentQueue<string> Warnings = new();
-        public static void Log(string message) { }
-        public static void LogWarning(string message) => Warnings.Enqueue(message);
-    }
-}
 namespace UnityEngine
 {
     public struct Quaternion { }

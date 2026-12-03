@@ -5,15 +5,6 @@ using System.Threading;
 using QuestX.Utils;
 using QuestX.Camera;
 
-namespace QuestX.Utils
-{
-    public static class QueuedLogger
-    {
-        public static readonly ConcurrentQueue<string> Errors = new ConcurrentQueue<string>();
-        public static void LogError(string message) => Errors.Enqueue(message);
-    }
-}
-
 static class Program
 {
     static int checks;
@@ -23,6 +14,13 @@ static class Program
 
     static void Main()
     {
+        // The production logger, with a sink that records what the worker reports.
+        var errors = new ConcurrentQueue<QueuedLogger.LogEntry>();
+        QueuedLogger.Initialize(entry =>
+        {
+            if (entry.Level == QueuedLogger.LogLevel.ERROR) errors.Enqueue(entry);
+        });
+
         // Newest wins: while item 1 blocks the worker, 2 and 3 are posted; 2 is discarded.
         var gate = new ManualResetEventSlim(false);
         var started = new ManualResetEventSlim(false);
@@ -46,8 +44,8 @@ static class Program
 
         // A throwing item is logged and the thread keeps working.
         worker.Post(new Item(4));
-        SpinWait.SpinUntil(() => !QueuedLogger.Errors.IsEmpty, 2000);
-        Check(QueuedLogger.Errors.TryDequeue(out var error) && error.Contains("boom"), "exception is logged");
+        SpinWait.SpinUntil(() => { QueuedLogger.Flush(); return !errors.IsEmpty; }, 2000);
+        Check(errors.TryDequeue(out var error) && error.Message.Contains("boom"), "exception is logged");
         worker.Post(new Item(5));
         SpinWait.SpinUntil(() => processed.Count == 3, 2000);
         Check(processed.ToArray()[2] == 5, "thread survives an exception");

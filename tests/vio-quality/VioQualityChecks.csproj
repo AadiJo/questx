@@ -4,11 +4,15 @@
     <TargetFramework>net8.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <NuGetAudit>false</NuGetAudit>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../unity/Assets/QuestX/VioQuality/VioQualityMonitor.cs" Link="Production/VioQualityMonitor.cs" />
-    <Compile Include="../../unity/Assets/QuestX/VioQuality/DepthDriftEstimator.cs" Link="Production/DepthDriftEstimator.cs" />
-    <Compile Include="../../unity/Assets/QuestX/VioQuality/VioQualitySample.cs" Link="Production/VioQualitySample.cs" />
-    <Compile Include="../../unity/Assets/QuestX/Core/QuestXConstants.cs" Link="Production/QuestXConstants.cs" />
+    <Compile Include="$(QuestXSource)/Unity/VioQuality/VioQualityMonitor.cs" Link="Production/VioQualityMonitor.cs" />
+    <Compile Include="$(QuestXSource)/VioQuality/DepthDriftEstimator.cs" Link="Production/DepthDriftEstimator.cs" />
+    <Compile Include="$(QuestXSource)/VioQuality/VioQualitySample.cs" Link="Production/VioQualitySample.cs" />
+    <Compile Include="$(QuestXSource)/Core/QuestXConstants.cs" Link="Production/QuestXConstants.cs" />
+    <Compile Include="$(QuestXSource)/Native/NTCore/PubSubOptions.cs" Link="Production/PubSubOptions.cs" />
+    <Compile Include="$(QuestXSource)/Native/NTCore/NtCoreNatives.cs" Link="Production/NtCoreNatives.cs" />
+    <Compile Include="$(QuestXSource)/Logging/QueuedLogger.cs" Link="Production/QueuedLogger.cs" />
   </ItemGroup>
 </Project>
