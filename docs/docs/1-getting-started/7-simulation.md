@@ -4,21 +4,15 @@ title: Testing & Simulation
 
 ## Reference Example Project
 
-The [QuestX Robot Sim Example](https://github.com/juchong/QuestX-Robot-Sim-Example) is a complete WPILib project that runs in the desktop simulator out of the box. It demonstrates the full integration pattern covered throughout these docs:
+QuestNav's [Robot Sim Example](https://github.com/juchong/QuestNav-Robot-Sim-Example) is a complete WPILib project that runs in the desktop simulator. It shows the integration pattern these docs describe:
 
 - Pose fusion with `DifferentialDrivePoseEstimator` via `addVisionMeasurement`
-- All lifecycle callbacks (connection, tracking, low-battery, command responses)
+- Lifecycle callbacks (connection, tracking, low battery, command responses)
 - Field-bounds rejection of bad pose readings
 - Pose seeding on `autonomousInit`
-- AdvantageScope-friendly NetworkTables telemetry
+- NetworkTables telemetry for AdvantageScope
 
-:::note
-The robot-to-Quest mount is now set on the headset, on the web interface's **3D view** page. If your copy of the example applies a `ROBOT_TO_QUEST` transform to QuestX poses, remove it, or the mount is applied twice. See [Robot-to-Quest mount](./robot-code#robot-to-quest-mount).
-:::
-
-:::tip
-Clone the example and run `./gradlew simulateJava` for a known-good baseline before integrating QuestX into your own robot project. It's also a useful comparison point when troubleshooting your own integration.
-:::
+It is written against QuestNavLib (`gg.questnav`) and QuestNav's topics, not QuestXLib, so it does not run against QuestX unchanged. Use it as a reference for structure. QuestX applies the robot-to-Quest mount on the headset (web interface, **3D view** page), so do not copy the example's `ROBOT_TO_QUEST` transform. See [Robot-to-Quest mount](./robot-code#robot-to-quest-mount).
 
 ## Connecting to PC
 

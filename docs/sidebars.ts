@@ -16,11 +16,6 @@ const sidebars: SidebarsConfig = {
   // By default, Docusaurus generates a sidebar from the docs folder structure
   docsSidebar: [
     {
-      type: 'doc',
-      id: 'rewrite',
-      label: '⚠️ Upcoming Changes'
-    },
-    {
       type: 'category',
       label: 'Getting Started',
       items: [
@@ -51,23 +46,23 @@ const sidebars: SidebarsConfig = {
         },
         {
           type: 'doc',
+          id: 'api-reference/networktables',
+          label: 'NetworkTables',
+        },
+        {
+          type: 'doc',
           id: 'api-reference/web-api',
           label: 'Web API',
         },
         {
           type: 'link',
-          label: 'Protocol Buffers →',
-          href: 'https://questx.gg/static/api/proto/',
+          label: 'Protocol Buffers (source) →',
+          href: 'https://github.com/AadiJo/questx/tree/main/protos',
         },
         {
           type: 'link',
-          label: 'Java API →',
-          href: 'https://questx.gg/static/api/java/',
-        },
-        {
-          type: 'link',
-          label: 'C# API →',
-          href: 'https://questx.gg/static/api/csharp/',
+          label: 'Java library (source) →',
+          href: 'https://github.com/AadiJo/questx/tree/main/questx-lib',
         },
       ],
     },

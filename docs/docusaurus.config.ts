@@ -1,16 +1,12 @@
 import {themes as prismThemes} from 'prism-react-renderer';
 import type {Config} from '@docusaurus/types';
 import type * as Preset from '@docusaurus/preset-classic';
-import * as fs from 'fs';
-import * as path from 'path';
 
 // This runs in Node.js - Don't use client-side code here (browser APIs, JSX...)
 
-const versions: string[] = JSON.parse(
-  fs.readFileSync(path.resolve(__dirname, 'versions.json'), 'utf-8')
-);
-const latestVersion = versions[0] ?? 'REPLACE_VERSION_HERE';
-
+// QuestXLib version shown in the vendordep URL. QuestX has not published a release yet, and the
+// maven.questx.gg host in that URL does not exist; update both when a release is published.
+const questxLibVersion = '2026-2.2.0';
 
 const config: Config = {
   title: 'QuestX',
@@ -23,16 +19,16 @@ const config: Config = {
   // For GitHub pages deployment, it is often '/<projectName>/'
   baseUrl: '/',
 
-  // GitHub pages deployment config.
-  // If you aren't using GitHub pages, you don't need these.
-  organizationName: 'QuestX', // Usually your GitHub org/user name.
-  projectName: 'QuestX', // Usually your repo name.
+  organizationName: 'AadiJo',
+  projectName: 'questx',
 
-  // Ignore broken links to keep CI builds clean
-  // The /api/* paths are static files served separately from Docusaurus
-  // and will be available at runtime after deployment
-  onBrokenLinks: 'ignore',
-  onBrokenMarkdownLinks: 'warn',
+  onBrokenLinks: 'throw',
+
+  markdown: {
+    hooks: {
+      onBrokenMarkdownLinks: 'warn',
+    },
+  },
 
   // Even if you don't use internationalization, you can use this field to set
   // useful metadata like html lang. For example, if your site is Chinese, you
@@ -48,7 +44,7 @@ const config: Config = {
       month: 'short',
       day: 'numeric'
     }),
-    questxLibVersion: latestVersion,
+    questxLibVersion,
   },
 
   plugins: [
@@ -56,7 +52,7 @@ const config: Config = {
     [
       require('./plugins/github-releases-loader'),
       {
-        repository: 'QuestX/QuestX',
+        repository: 'AadiJo/questx',
         monthsToCheck: 3,
         defaultCount: 1250 // Fallback if GitHub API fails
       }
@@ -69,13 +65,7 @@ const config: Config = {
       {
         docs: {
           sidebarPath: './sidebars.ts',
-          // Please change this to your repo.
-          // Remove this to remove the "edit this page" links.
-          editUrl:
-            'https://github.com/QuestX/QuestX/tree/main/docs/',
-          versions: {
-            current: {label: 'Development'},
-          },
+          editUrl: 'https://github.com/AadiJo/questx/tree/main/docs/',
         },
         blog: false,
         theme: {
@@ -86,15 +76,6 @@ const config: Config = {
   ],
 
   themeConfig: {
-    // Announcement bar for the rewrite, should be removed when the rewrite is done
-    announcementBar: {
-      id: 'version_notification',
-      content: '⚠️ A major rewrite is in progress for the 2026 season! <a href="/docs/rewrite">Learn more</a>',
-      backgroundColor: 'var(--ifm-background-color)',
-      textColor: 'var(--ifm-color-primary)',
-      isCloseable: false,
-    },
-    // Replace with your project's social card
     navbar: {
       title: '',
       logo: {
@@ -115,30 +96,25 @@ const config: Config = {
           position: 'left',
           items: [
             {
-              label: 'Protocol Buffers',
-              href: 'https://questx.gg/static/api/proto/',
+              label: 'NetworkTables',
+              to: '/docs/api-reference/networktables',
             },
             {
-              label: 'Java API',
-              href: 'https://questx.gg/static/api/java/',
+              label: 'Web API',
+              to: '/docs/api-reference/web-api',
             },
             {
-              label: 'C# API',
-              href: 'https://questx.gg/static/api/csharp/',
+              label: 'Protocol Buffers (source)',
+              href: 'https://github.com/AadiJo/questx/tree/main/protos',
+            },
+            {
+              label: 'Java library (source)',
+              href: 'https://github.com/AadiJo/questx/tree/main/questx-lib',
             },
           ],
         },
         {
-          to: 'https://github.com/QuestX/QuestX/releases',
-          label: 'Releases',
-          position: 'left',
-        },
-        {
-          type: 'docsVersionDropdown',
-          position: 'right',
-        },
-        {
-          href: 'https://github.com/QuestX/QuestX',
+          href: 'https://github.com/AadiJo/questx',
           label: 'GitHub',
           position: 'right',
         },
@@ -164,16 +140,16 @@ const config: Config = {
           title: 'API Reference',
           items: [
             {
-              label: 'Protocol Buffers',
-              href: 'https://questx.gg/static/api/proto/',
+              label: 'NetworkTables',
+              to: '/docs/api-reference/networktables',
             },
             {
-              label: 'Java API',
-              href: 'https://questx.gg/static/api/java/',
+              label: 'Web API',
+              to: '/docs/api-reference/web-api',
             },
             {
-              label: 'C# API',
-              href: 'https://questx.gg/static/api/csharp/',
+              label: 'Protocol Buffers (source)',
+              href: 'https://github.com/AadiJo/questx/tree/main/protos',
             },
           ],
         },
@@ -181,9 +157,9 @@ const config: Config = {
           title: 'Community',
           items: [
             {
-              label: 'Discord',
+              label: 'QuestNav Discord',
               href: 'https://discord.gg/Zfan2qgkRZ',
-            }
+            },
           ],
         },
         {
@@ -191,11 +167,7 @@ const config: Config = {
           items: [
             {
               label: 'Report Issues',
-              href: 'https://github.com/QuestX/QuestX/issues',
-            },
-            {
-              label: 'GitHub Discussions',
-              href: 'https://github.com/QuestX/QuestX/discussions',
+              href: 'https://github.com/AadiJo/questx/issues',
             },
             {
               label: 'Contributing Guide',
@@ -207,13 +179,17 @@ const config: Config = {
           title: 'More',
           items: [
             {
-              label: 'GitHub',
-              href: 'https://github.com/QuestX/QuestX',
+              label: 'QuestX on GitHub',
+              href: 'https://github.com/AadiJo/questx',
+            },
+            {
+              label: 'QuestNav (upstream)',
+              href: 'https://github.com/QuestNav/QuestNav',
             },
           ],
         },
       ],
-      copyright: `Licensed under the MIT License. Copyright © ${new Date().getFullYear()} QuestX.`,
+      copyright: 'QuestX is a fork of QuestNav. Licensed under the MIT License.',
     },
     prism: {
       theme: prismThemes.vsLight,

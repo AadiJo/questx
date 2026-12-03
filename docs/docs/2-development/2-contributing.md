@@ -29,7 +29,7 @@ We are committed to providing a welcoming and inclusive experience for everyone.
 Before starting work, check if there's an existing issue for what you want to contribute. If not, create one to discuss your proposed changes.
 :::
 
-- Browse the [Issues](https://github.com/QuestX/QuestX/issues) section of the repository
+- Browse the [Issues](https://github.com/AadiJo/questx/issues) section of the repository
 - If you don't find an existing issue, create a new one describing the bug or feature
 - Wait for feedback from maintainers before proceeding
 
@@ -38,11 +38,11 @@ Before starting work, check if there's an existing issue for what you want to co
 - Fork the QuestX repository to your GitHub account
 - Clone your fork locally:
   ```
-  git clone https://github.com/YOUR-USERNAME/QuestX.git
+  git clone https://github.com/YOUR-USERNAME/questx.git
   ```
 - Add the original repository as a remote to stay updated:
   ```
-  git remote add upstream https://github.com/QuestX/QuestX.git
+  git remote add upstream https://github.com/AadiJo/questx.git
   ```
 
 ### 3. Create a Branch
