@@ -19,8 +19,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Decoder for the versioned atomic arrays documented in protos/measurement-v2.md,
- * protos/measurement-v3.md, and protos/measurement-v4.md.
+ * Decoder for the versioned atomic arrays documented in protos/measurement-v3.md (which also
+ * describes the v2 prefix) and protos/measurement-v4.md.
  */
 final class MeasurementWireFormat {
   private MeasurementWireFormat() {}

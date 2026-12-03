@@ -361,7 +361,7 @@ const FeaturesGrid: React.FC<FeaturesGridProps> = ({
             title: "Built to Win",
             subtitle: "Powering FIRST Robotics Champions",
             statValue: awardsData.length,
-            statDescription: "Total awards achieved with QuestX",
+            statDescription: "Total awards achieved with QuestNav",
             icon: "🏆",
             colorStart: "var(--ifm-color-teal)",
             colorEnd: "var(--ifm-color-teal-dark)",

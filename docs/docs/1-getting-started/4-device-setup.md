@@ -7,14 +7,14 @@ This page covers everything you need to prepare a Quest headset for QuestX: enab
 
 ## Prerequisites
 
-The QuestX Setup Page handles almost everything for you, but you still need to:
+Before applying the settings, you need to:
 
 1. **Complete the initial Quest setup** (Meta account, guardian boundaries, system tutorials) if this is a brand-new headset
 2. **Enable Developer Mode** on the headset — see below
 
 ### Enable Developer Mode
 
-Developer Mode is required by both the QuestX Setup Page and the manual procedure. You only need to do this once per headset.
+Developer Mode is required by both the setup page and the manual procedure. You only need to do this once per headset.
 
 #### Requirements
 
@@ -35,27 +35,35 @@ For the official walkthrough (with screenshots and a video), see [Enable develop
 
 #### Authorize USB Debugging
 
-After enabling Developer Mode, connect the Quest to your computer with a USB-C data cable. When prompted inside the headset, select **Always allow from this computer** to authorize USB debugging. This lets the QuestX Setup Page (and ADB / Meta Quest Developer Hub if used) communicate with the headset.
+After enabling Developer Mode, connect the Quest to your computer with a USB-C data cable. When prompted inside the headset, select **Always allow from this computer** to authorize USB debugging. This lets the setup page, ADB, and Meta Quest Developer Hub communicate with the headset.
 
 <img src="/img/headset-setup/always_allow.webp" alt="Always allow from this computer prompt on the Quest" width="800"/>
 
-## Run the QuestX Setup Page
+## Apply the Headset Settings
 
-With Developer Mode enabled and USB debugging authorized, the QuestX Setup Page handles the rest:
+QuestX needs the same headset settings as QuestNav, so QuestNav's setup page can apply them:
 
 1. Keep the Quest connected to your computer over USB
-2. Open [setup.questx.gg](https://setup.questx.gg/) in a browser
+2. Open [setup.questnav.gg](https://setup.questnav.gg/) in a browser
 3. Follow the on-screen prompts
 
-The page applies every required system setting (Wi-Fi, Bluetooth, Guardian, power, screen timeout) and installs two apps for you:
+The page applies the required system settings (Wi-Fi, Bluetooth, Guardian, power, screen timeout) and installs two apps:
 
-- **QuestX** itself
-- **[QuestX KeepAwake](https://github.com/QuestX/QuestXKeepAwake)** — a companion app that prevents the Quest from sleeping during operation. The Quest's built-in sleep timers can't be disabled through normal Android settings on Quest 3 and 3S, so KeepAwake holds a wake lock and continuously signals the headset that it's being worn. It auto-starts on boot and runs in the background.
+- **[QuestNav KeepAwake](https://github.com/QuestNav/QuestNavKeepAwake)**: a companion app that keeps the Quest from sleeping during operation. The Quest 3 and 3S sleep timers cannot be disabled through normal Android settings, so KeepAwake holds a wake lock and signals the headset that it is being worn. It starts on boot and runs in the background.
+- **QuestNav**: not needed for QuestX. It serves its web interface on the same port as QuestX (5801), so remove it with `adb uninstall gg.QuestNav.QuestNav`.
+
+## Install QuestX
+
+QuestX has no published releases. Build the APK as described in [Development Setup](../development/development-setup), then install it over USB:
+
+```
+adb install <path-to-apk>
+```
 
 ## Next Steps
 
-With your Quest configured and QuestX installed, proceed to [Mounting](./mounting) to learn how to attach the headset to your robot.
+With the Quest configured and QuestX installed, proceed to [Mounting](./mounting) to learn how to attach the headset to your robot.
 
 :::note Need to set up a headset by hand?
-The manual procedure (configuring system settings yourself and installing the APK via ADB, MQDH, or SideQuest) lives in [Development → Manual Headset Setup](../development/manual-setup). It is preserved for reference and edge cases — for normal team setup, use the QuestX Setup Page above.
+The manual procedure (configuring system settings yourself and installing the APK via ADB, MQDH, or SideQuest) lives in [Development → Manual Headset Setup](../development/manual-setup). It is preserved for reference and edge cases.
 :::
