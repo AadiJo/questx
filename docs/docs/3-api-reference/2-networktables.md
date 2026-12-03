@@ -89,9 +89,11 @@ Each tick the app casts a 16 × 10 fan of environment-depth rays from the headse
 | 12 | Keyframe baseline, seconds (status 0 only). |
 | 13–15 | Rays cast, usable hits, fraction of rays blocked closer than 0.3 m. |
 | 16–17 | Matched hits and inlier ratio (status 0 only). |
-| 18–20 | Drift x, y, z in meters since the keyframe, in the VIO frame with WPILib axes. |
-| 21–23 | Drift standard deviation x, y, z, meters (minimum 1 cm). |
-| 24 | Inlier point-to-plane residual RMS, meters. |
+| 18–20 | Drift x, y, z in meters since the keyframe, in the VIO frame with WPILib axes (status 0 only). |
+| 21–23 | Drift standard deviation x, y, z, meters, minimum 1 cm (status 0 only). |
+| 24 | Inlier point-to-plane residual RMS, meters (status 0 only). |
+
+Check the status before using the drift. For any status other than 0, indices 18–24 are all zero, so a zero drift with a zero standard deviation means the app made no estimate.
 
 Consecutive reports share a keyframe, so they are not independent. The estimator is checked with synthetic data in `tests/vio-quality`; it has not been measured against ground truth on a headset.
 
