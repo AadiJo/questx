@@ -51,6 +51,10 @@ jobs:
         working-directory: ./questx-web-ui
         run: npm test
 
+      - name: Check types
+        working-directory: ./questx-web-ui
+        run: npm run type-check
+
       - name: Build UI
         working-directory: ./questx-web-ui
         run: npm run build
