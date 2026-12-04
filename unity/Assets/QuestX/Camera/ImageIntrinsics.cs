@@ -1,6 +1,4 @@
 using System;
-using Meta.XR;
-using UnityEngine;
 
 namespace QuestX.Camera
 {
@@ -10,53 +8,51 @@ namespace QuestX.Camera
     public static class ImageIntrinsics
     {
         /// <summary>
-        /// Scales <paramref name="sensor"/> to an image of <paramref name="imageResolution"/> the
-        /// way the camera produces it: a centered crop of the sensor to the image's aspect ratio,
-        /// then a uniform scale (as in <c>PassthroughCameraAccess.CalcSensorCropRegion</c>).
-        /// <see cref="PassthroughCameraAccess.CameraIntrinsics.SensorResolution"/> and the lens
-        /// pose are kept.
+        /// Scales <paramref name="sensor"/>, whose size is the full sensor resolution, to an image
+        /// of <paramref name="imageWidth"/> by <paramref name="imageHeight"/> pixels the way the
+        /// camera produces it: a centered crop of the sensor to the image's aspect ratio, then a
+        /// uniform scale (as in Meta's <c>PassthroughCameraAccess.CalcSensorCropRegion</c>).
         /// </summary>
-        /// <returns>False if a resolution or focal length is not positive, or a value is not
-        /// finite.</returns>
+        /// <returns>False if a size or focal length is not positive, or a value is not finite.</returns>
         public static bool TryFromSensor(
-            PassthroughCameraAccess.CameraIntrinsics sensor,
-            Vector2Int imageResolution,
-            out PassthroughCameraAccess.CameraIntrinsics image
+            CameraIntrinsics sensor,
+            int imageWidth,
+            int imageHeight,
+            out CameraIntrinsics image
         )
         {
-            image = sensor;
-            Vector2Int sensorResolution = sensor.SensorResolution;
+            image = default;
             if (
-                sensorResolution.x <= 0
-                || sensorResolution.y <= 0
-                || imageResolution.x <= 0
-                || imageResolution.y <= 0
-                || !(sensor.FocalLength.x > 0 && float.IsFinite(sensor.FocalLength.x))
-                || !(sensor.FocalLength.y > 0 && float.IsFinite(sensor.FocalLength.y))
-                || !float.IsFinite(sensor.PrincipalPoint.x)
-                || !float.IsFinite(sensor.PrincipalPoint.y)
+                sensor.Width <= 0
+                || sensor.Height <= 0
+                || imageWidth <= 0
+                || imageHeight <= 0
+                || !(sensor.FocalLengthX > 0 && double.IsFinite(sensor.FocalLengthX))
+                || !(sensor.FocalLengthY > 0 && double.IsFinite(sensor.FocalLengthY))
+                || !double.IsFinite(sensor.PrincipalPointX)
+                || !double.IsFinite(sensor.PrincipalPointY)
             )
             {
                 return false;
             }
 
-            double scaleX = (double)imageResolution.x / sensorResolution.x;
-            double scaleY = (double)imageResolution.y / sensorResolution.y;
+            double scaleX = (double)imageWidth / sensor.Width;
+            double scaleY = (double)imageHeight / sensor.Height;
             double maxScale = Math.Max(scaleX, scaleY);
-            double cropWidth = sensorResolution.x * (scaleX / maxScale);
-            double cropHeight = sensorResolution.y * (scaleY / maxScale);
-            double cropX = (sensorResolution.x - cropWidth) * 0.5;
-            double cropY = (sensorResolution.y - cropHeight) * 0.5;
-            double pixelsPerSensorX = imageResolution.x / cropWidth;
-            double pixelsPerSensorY = imageResolution.y / cropHeight;
+            double cropWidth = sensor.Width * (scaleX / maxScale);
+            double cropHeight = sensor.Height * (scaleY / maxScale);
+            double cropX = (sensor.Width - cropWidth) * 0.5;
+            double cropY = (sensor.Height - cropHeight) * 0.5;
+            double pixelsPerSensorX = imageWidth / cropWidth;
+            double pixelsPerSensorY = imageHeight / cropHeight;
 
-            image.FocalLength = new Vector2(
-                (float)(sensor.FocalLength.x * pixelsPerSensorX),
-                (float)(sensor.FocalLength.y * pixelsPerSensorY)
-            );
-            image.PrincipalPoint = new Vector2(
-                (float)((sensor.PrincipalPoint.x - cropX) * pixelsPerSensorX),
-                (float)((sensor.PrincipalPoint.y - cropY) * pixelsPerSensorY)
+            image = new CameraIntrinsics(
+                sensor.FocalLengthX * pixelsPerSensorX,
+                sensor.FocalLengthY * pixelsPerSensorY,
+                (sensor.PrincipalPointX - cropX) * pixelsPerSensorX,
+                (sensor.PrincipalPointY - cropY) * pixelsPerSensorY,
+                imageWidth,
+                imageHeight
             );
             return true;
         }

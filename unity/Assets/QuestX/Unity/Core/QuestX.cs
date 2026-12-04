@@ -281,7 +281,7 @@ namespace QuestX.Core
         {
             mainThreadContext = SynchronizationContext.Current;
             mainThreadId = Thread.CurrentThread.ManagedThreadId;
-            QueuedLogger.Initialize();
+            QueuedLogger.Initialize(UnityLogSink.Write);
             FileManager.Initialize();
             // Disable stack traces for Log-level logging
             Application.SetStackTraceLogType(LogType.Log, StackTraceLogType.None);
@@ -325,7 +325,11 @@ namespace QuestX.Core
 
             var aprilTagFieldLayout = new AprilTagFieldLayout();
             string requestedFieldLayout = await configManager.GetAprilTagFieldLayoutFileAsync();
-            await aprilTagFieldLayout.LoadJsonFromFileAsync(requestedFieldLayout);
+            string fieldLayoutPath = await FileManager.LocateFieldLayoutAsync(requestedFieldLayout);
+            if (fieldLayoutPath != null)
+            {
+                aprilTagFieldLayout.TryLoadFromFile(fieldLayoutPath);
+            }
             aprilTagManager = new AprilTagManager(
                 configManager,
                 cameraAccess,

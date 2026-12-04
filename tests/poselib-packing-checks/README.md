@@ -6,12 +6,11 @@ Run from the repository root with .NET 8+:
 dotnet run -c Release --project tests/poselib-packing-checks/PoseLibPackingChecks.csproj
 ```
 
-Like `tests/measurement-checks`, this project needs the generated C# geometry protobuf
-sources in `unity/Assets/QuestX/Generated` (see the localization CI workflow).
+The build generates the C# geometry protobuf classes from `protos/` itself.
 
 The project links the production field layout, solver, geometry, quality, covariance,
-and result conversion. Small stand-ins replace Unity/Meta types, file locations, logging,
-and the detector adapter. A managed PoseLib stand-in captures native-call arguments and
+result conversion, constants, and logger. Small stand-ins replace Unity/Meta types, file
+locations, and the detector adapter. A managed PoseLib stand-in captures native-call arguments and
 returns either an error or an identity pose. This checks packing and post-solve behavior;
 it does not test native PoseLib, interop, Unity/IL2CPP, or headset frame rate.
 
@@ -22,6 +21,8 @@ Checks cover:
 - Exact native buffer lengths, point count, camera model, RANSAC threshold, and refreshed
   intrinsics; empty input skips native. Unknown IDs reject the solve before native can
   read incomplete correspondences (the manager normally filters these out).
+- Sensor-to-image intrinsics: same-aspect scaling, row and column crops, and rejection of
+  non-positive or non-finite calibration. No solve runs before intrinsics are set.
 - Real projected corners through the production quality/covariance/result path, including
   complete-tag rejection and all-rejected output.
 - Warm cached corners allocate zero bytes when copied into an existing packed buffer.

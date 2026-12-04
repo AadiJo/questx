@@ -1,7 +1,5 @@
 using System;
-using Meta.XR;
 using QuestX.Camera;
-using UnityEngine;
 
 // Sensor-to-image intrinsics: Meta's centered crop to the image aspect, then a uniform scale.
 internal static class IntrinsicsChecks
@@ -9,27 +7,23 @@ internal static class IntrinsicsChecks
     public static int Run()
     {
         int assertions = 0;
-        var sensor = new PassthroughCameraAccess.CameraIntrinsics
-        {
-            FocalLength = (868.5f, 869.25f),
-            PrincipalPoint = (642.75f, 631.5f),
-            SensorResolution = (1280, 1280),
-        };
+        var sensor = new CameraIntrinsics(868.5, 869.25, 642.75, 631.5, 1280, 1280);
 
         void Expect((int w, int h) image, double fx, double fy, double cx, double cy, string name)
         {
-            if (!ImageIntrinsics.TryFromSensor(sensor, image, out var actual))
+            if (!ImageIntrinsics.TryFromSensor(sensor, image.w, image.h, out var actual))
                 throw new Exception($"{name}: conversion failed");
-            const double tolerance = 1e-3;
-            if (Math.Abs(actual.FocalLength.x - fx) > tolerance
-                || Math.Abs(actual.FocalLength.y - fy) > tolerance
-                || Math.Abs(actual.PrincipalPoint.x - cx) > tolerance
-                || Math.Abs(actual.PrincipalPoint.y - cy) > tolerance
-                || actual.SensorResolution.x != sensor.SensorResolution.x
-                || actual.SensorResolution.y != sensor.SensorResolution.y)
+            const double tolerance = 1e-9;
+            if (Math.Abs(actual.FocalLengthX - fx) > tolerance
+                || Math.Abs(actual.FocalLengthY - fy) > tolerance
+                || Math.Abs(actual.PrincipalPointX - cx) > tolerance
+                || Math.Abs(actual.PrincipalPointY - cy) > tolerance
+                || actual.Width != image.w
+                || actual.Height != image.h)
                 throw new Exception(
-                    $"{name}: got ({actual.FocalLength.x}, {actual.FocalLength.y}, "
-                        + $"{actual.PrincipalPoint.x}, {actual.PrincipalPoint.y})");
+                    $"{name}: got ({actual.FocalLengthX}, {actual.FocalLengthY}, "
+                        + $"{actual.PrincipalPointX}, {actual.PrincipalPointY}) "
+                        + $"for {actual.Width}x{actual.Height}");
             assertions++;
         }
 
@@ -43,23 +37,20 @@ internal static class IntrinsicsChecks
 
         foreach (var (image, sensorSize, focal) in new[]
         {
-            ((0, 480), (1280, 1280), 868.5f),
-            ((640, 480), (0, 1280), 868.5f),
-            ((640, 480), (1280, 1280), 0f),
-            ((640, 480), (1280, 1280), float.NaN),
-            ((640, 480), (1280, 1280), float.PositiveInfinity),
+            ((0, 480), (1280, 1280), 868.5),
+            ((640, 480), (0, 1280), 868.5),
+            ((640, 480), (1280, 1280), 0.0),
+            ((640, 480), (1280, 1280), double.NaN),
+            ((640, 480), (1280, 1280), double.PositiveInfinity),
         })
         {
-            var bad = sensor;
-            bad.SensorResolution = sensorSize;
-            bad.FocalLength = (focal, focal);
-            if (ImageIntrinsics.TryFromSensor(bad, image, out _))
+            var bad = new CameraIntrinsics(focal, focal, 642.75, 631.5, sensorSize.Item1, sensorSize.Item2);
+            if (ImageIntrinsics.TryFromSensor(bad, image.Item1, image.Item2, out _))
                 throw new Exception($"accepted unusable intrinsics {image} {sensorSize} {focal}");
             assertions++;
         }
-        var nanCenter = sensor;
-        nanCenter.PrincipalPoint = (float.NaN, 631.5f);
-        if (ImageIntrinsics.TryFromSensor(nanCenter, (640, 480), out _))
+        var nanCenter = new CameraIntrinsics(868.5, 869.25, double.NaN, 631.5, 1280, 1280);
+        if (ImageIntrinsics.TryFromSensor(nanCenter, 640, 480, out _))
             throw new Exception("accepted a NaN principal point");
         assertions++;
         return assertions;

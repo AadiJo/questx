@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Threading.Tasks;
 using Newtonsoft.Json;
 using QuestX.Core;
 using QuestX.QuestX.Geometry;
@@ -32,7 +31,7 @@ namespace QuestX.QuestX.AprilTag
 
         /// <summary>
         /// O(1) lookup of tag IDs known to the loaded layout. Rebuilt every successful
-        /// load (<see cref="TryLoadFrom"/>). The detection pipeline calls
+        /// load (<see cref="TryLoadFromFile"/>). The detection pipeline calls
         /// <see cref="ContainsId"/> on every detected tag to drop false-positive IDs
         /// (e.g. tag36h11 noise that decodes to ID 554 when no such tag is on the field).
         /// Feeding such IDs into <c>PoseLibSolver</c> would mismatch the 2D/3D corner
@@ -60,7 +59,7 @@ namespace QuestX.QuestX.AprilTag
         /// <summary>
         /// Creates a new AprilTagFieldLayout.
         /// <param name="tagSize">The size of the tags in meters (black part)</param>
-        /// <see cref="LoadJsonFromFileAsync">LoadJsonFromFileAsync</see> MUST be called prior to getting data
+        /// <see cref="TryLoadFromFile"/> MUST succeed before tag lookups return data
         /// </summary>
         public AprilTagFieldLayout(double tagSize)
         {
@@ -77,61 +76,15 @@ namespace QuestX.QuestX.AprilTag
         }
 
         /// <summary>
-        /// Loads a field-layout JSON file. On failure (missing file, IO error,
-        /// deserialization failure, empty <c>tags</c> array), the existing
-        /// <see cref="Tags"/> / <see cref="Field"/> values are left untouched.
-        ///
-        /// Lookup order: the user-uploaded "custom" directory
-        /// (<see cref="FileManager.GetCustomFieldLayoutDir"/>) is checked first. If the
-        /// file is not there, falls through to the bundled
-        /// <c>StreamingAssets/apriltag/fieldlayouts/</c> directory (extracted from the
-        /// APK on Android). Bundled-name shadowing is rejected at upload time, so this
-        /// order does not let a custom file silently override a bundled one.
+        /// Loads and validates a field-layout JSON file. On failure (missing file, IO error,
+        /// deserialization failure, empty <c>tags</c> array, bad field size, missing pose or
+        /// duplicate ID), the existing <see cref="Tags"/> / <see cref="Field"/> values are left
+        /// untouched and <see cref="LoadError"/> says why. The app finds the file with
+        /// <c>FileManager.LocateFieldLayoutAsync</c>.
         /// </summary>
-        /// <param name="fileName">The filename to load (must include extension).</param>
-        public async Task LoadJsonFromFileAsync(string fileName)
-        {
-            // 1) Custom-uploaded JSONs live in persistentDataPath; check there first.
-            string customPath = Path.Combine(FileManager.GetCustomFieldLayoutDir(), fileName);
-            if (File.Exists(customPath))
-            {
-                TryLoadFrom(customPath);
-                return;
-            }
-
-            // 2) Fall through to bundled. On Android this requires extracting the
-            // JSON out of the APK first; on Editor / Standalone the StreamingAssets
-            // path is directly readable.
-            string bundledDir = FileManager.GetStaticFilesPath("apriltag/fieldlayouts");
-#if UNITY_ANDROID && !UNITY_EDITOR
-            try
-            {
-                await FileManager.ExtractAndroidFileAsync(
-                    fileName,
-                    "apriltag/fieldlayouts",
-                    bundledDir
-                );
-            }
-            catch (Exception ex)
-            {
-                QueuedLogger.LogError(
-                    $"Failed to extract bundled field layout '{fileName}' from APK: {ex.Message}"
-                );
-                return;
-            }
-#else
-            await Task.CompletedTask;
-#endif
-            string bundledPath = Path.Combine(bundledDir, fileName);
-            TryLoadFrom(bundledPath);
-        }
-
-        /// <summary>
-        /// Synchronous loader used by both the custom and bundled code paths above.
-        /// Captures the parse failure modes so the caller (which is async) can return
-        /// a simple bool.
-        /// </summary>
-        private bool TryLoadFrom(string filePath)
+        /// <param name="filePath">Path to the JSON file</param>
+        /// <returns>True when the layout was replaced</returns>
+        public bool TryLoadFromFile(string filePath)
         {
             try
             {
@@ -207,7 +160,7 @@ namespace QuestX.QuestX.AprilTag
 
         /// <summary>
         /// Fast O(1) check for whether an AprilTag ID is present in the loaded layout.
-        /// Returns false before <see cref="LoadJsonFromFileAsync"/> succeeds. The detection
+        /// Returns false before <see cref="TryLoadFromFile"/> succeeds. The detection
         /// pipeline uses this to drop false-positive detections (random noise patterns
         /// that decode to a valid tag36h11 codeword) before passing them to PoseLib.
         /// </summary>

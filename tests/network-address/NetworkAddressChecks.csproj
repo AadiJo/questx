@@ -5,6 +5,7 @@
     <NuGetAudit>false</NuGetAudit>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../unity/Assets/QuestX/Network/LocalAddressMonitor.cs" Link="Production/LocalAddressMonitor.cs" />
+    <!-- Production code, built exactly as Unity's QuestX.Portable assembly. -->
+    <ProjectReference Include="../portable/QuestX.Portable.csproj" />
   </ItemGroup>
 </Project>

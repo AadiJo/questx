@@ -1,57 +1,7 @@
 using System.Collections.Generic;
 
-// Only platform and native-call boundaries are replaced. Layout, packing, geometry,
-// quality, covariance and result conversion all compile from the production sources.
-namespace UnityEngine
-{
-    public struct Vector2
-    {
-        public float x, y;
-        public Vector2(float x, float y) { this.x = x; this.y = y; }
-        public static implicit operator Vector2((float x, float y) v) => new(v.x, v.y);
-    }
-    public struct Vector2Int
-    {
-        public int x, y;
-        public Vector2Int(int x, int y) { this.x = x; this.y = y; }
-        public static implicit operator Vector2Int((int x, int y) v) => new(v.x, v.y);
-    }
-}
-namespace QuestX.Camera { }
-namespace Meta.XR
-{
-    using UnityEngine;
-    public class PassthroughCameraAccess
-    {
-        public struct CameraIntrinsics
-        {
-            public Vector2 FocalLength, PrincipalPoint;
-            public Vector2Int SensorResolution;
-        }
-    }
-}
-namespace QuestX.Core
-{
-    public static class QuestXConstants
-    {
-        public static class AprilTag { public const double TAG_SIZE_METERS = 0.1651; }
-    }
-}
-namespace QuestX.Utils
-{
-    public static class FileManager
-    {
-        public static string Root;
-        public static string GetCustomFieldLayoutDir() => Root;
-        public static string GetStaticFilesPath(string path) => Root;
-    }
-    public static class QueuedLogger
-    {
-        public static void Log(string message) { }
-        public static void LogError(string message) { }
-        public static void LogWarning(string message) { }
-    }
-}
+// Only native-call boundaries are replaced. Layout, packing, geometry, quality,
+// covariance and result conversion all compile from the production sources.
 namespace QuestX.Native.AprilTag
 {
     public struct Point2D
