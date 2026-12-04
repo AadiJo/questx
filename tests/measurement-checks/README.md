@@ -2,7 +2,7 @@
 
 Run `dotnet run --project tests/measurement-checks/MeasurementChecks.csproj` from the repository root (.NET 8+).
 
-These checks compile the production C# sources directly, without Unity:
+These checks reference `tests/portable`, which builds the production `QuestX.Portable` assembly without Unity:
 
 - **AprilTag ambiguity**: synthetic tags projected through a 1280x1280 pinhole camera with seeded pixel noise. IPPE must recover the true pose, a distant face-on tag must read as ambiguous, a near oblique tag must not, coplanar tags are solved jointly, and tags on different planes report 0. Another 1,504 seeded cases cover noisy tilted planes, reversed tag order and corner winding, nonzero per-tag offsets, noncoplanar layouts, and collapsed/collinear/tiny-plane/singular-image failures; they check per-tag equivalence, failure returns, and unchanged input buffers.
 - **VIO reference frame**: pose resets match the target's position and yaw while keeping measured roll and pitch, preserve motion within an epoch, and start one epoch each; recenters hold the last pose as not tracking in their own epoch while the origin settles, then resume live poses in a fresh epoch.
@@ -14,7 +14,7 @@ These checks compile the production C# sources directly, without Unity:
 
 Add `--export-fixtures` to regenerate the fixtures in `questx-lib/src/test/resources/measurement-v3/` and `measurement-v4/` for the Java decoder tests.
 
-The geometry types depend on the C# protobuf classes in `unity/Assets/QuestX/Generated`, which are generated from `protos/` and not committed. Generate them first, as CI does (`.github/workflows/reusable-build-proto-csharp.yml`).
+The build generates the C# protobuf classes from `protos/` itself (Grpc.Tools), so no manual protoc step is needed.
 
 The `Localization checks` workflow runs these checks on .NET 8, regenerates the wire fixtures
 with the production C# encoder, and passes those fresh arrays to the Java decoder and WPILib

@@ -1,13 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
-using Meta.XR;
 using QuestX.Camera;
 using QuestX.Native.AprilTag;
 using QuestX.QuestX.AprilTag;
 using QuestX.QuestX.Native.PoseLib;
 using QuestX.Utils;
-using UnityEngine;
 
 namespace QuestX.Native.PoseLib
 {
@@ -20,23 +18,17 @@ namespace QuestX.Native.PoseLib
         /// </summary>
         private const double RansacThresholdPixels = 12;
 
-        // Cached camera intrinsics. These MUST be refreshed via RefreshIntrinsics()
-        // whenever the camera resolution changes (the Meta SDK exposes intrinsics
-        // per-resolution: focal length, principal point, and sensor resolution all
-        // change when RequestedResolution changes). Solving with stale intrinsics
-        // produces a pose that's silently wrong by 5-50 cm.
+        // Pinhole intrinsics in the pixel space of the detected image. Set by RefreshIntrinsics
+        // before the first solve and whenever the capture resolution changes. Solving with
+        // another resolution's intrinsics gives a pose that is silently wrong.
         private double[] intrinsicsArray;
         private int resolutionX;
         private int resolutionY;
         private readonly AprilTagFieldLayout fieldLayout;
 
-        public PoseLibSolver(
-            AprilTagFieldLayout fieldLayout,
-            PassthroughCameraAccess.CameraIntrinsics intrinsics
-        )
+        public PoseLibSolver(AprilTagFieldLayout fieldLayout)
         {
             this.fieldLayout = fieldLayout;
-            RefreshIntrinsics(intrinsics);
         }
 
         /// <summary>
@@ -45,21 +37,20 @@ namespace QuestX.Native.PoseLib
         public IReadOnlyList<double> Intrinsics => intrinsicsArray;
 
         /// <summary>
-        /// Updates the cached camera intrinsics. Called from
-        /// <c>AprilTagManager.OnAprilTagDetectorModeChanged</c> after the camera arbiter
-        /// has applied a new resolution. The next solve uses the refreshed values.
+        /// Sets the intrinsics for the next solve. They must be in the pixel space of the image
+        /// the tags are detected in, not the sensor's (see <c>ImageIntrinsics.TryFromSensor</c>).
         /// </summary>
-        public void RefreshIntrinsics(PassthroughCameraAccess.CameraIntrinsics intrinsics)
+        public void RefreshIntrinsics(CameraIntrinsics intrinsics)
         {
             intrinsicsArray = new double[]
             {
-                intrinsics.FocalLength.x,
-                intrinsics.FocalLength.y,
-                intrinsics.PrincipalPoint.x,
-                intrinsics.PrincipalPoint.y,
+                intrinsics.FocalLengthX,
+                intrinsics.FocalLengthY,
+                intrinsics.PrincipalPointX,
+                intrinsics.PrincipalPointY,
             };
-            resolutionX = intrinsics.SensorResolution.x;
-            resolutionY = intrinsics.SensorResolution.y;
+            resolutionX = intrinsics.Width;
+            resolutionY = intrinsics.Height;
         }
 
         /// <summary>
@@ -70,7 +61,7 @@ namespace QuestX.Native.PoseLib
         public PoseLibResult PoseLibSolve(IReadOnlyList<TagDetection> detections)
         {
             int count = detections?.Count ?? 0;
-            if (count == 0)
+            if (count == 0 || intrinsicsArray == null)
             {
                 return null;
             }

@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
-using Meta.XR;
+using QuestX.Camera;
 using QuestX.Native.AprilTag;
 using QuestX.Native.PoseLib;
 using QuestX.QuestX.AprilTag;
@@ -18,11 +18,9 @@ var layout = new AprilTagFieldLayout(tagSize)
         new() { ID = 2, Pose = new Pose3d(-2.1, 0.8, 3.2, new Rotation3d(-0.52, 0.29, -1.76)) },
     },
 };
-var intrinsics = new PassthroughCameraAccess.CameraIntrinsics
-{
-    FocalLength = (880, 890), PrincipalPoint = (640, 630), SensorResolution = (1280, 1280),
-};
-var solver = new PoseLibSolver(layout, intrinsics);
+var intrinsics = new CameraIntrinsics(880, 890, 640, 630, 1280, 1280);
+var solver = new PoseLibSolver(layout);
+solver.RefreshIntrinsics(intrinsics);
 TagDetection Detection(int id, double start) => new(id, 0, 50, default,
     new Point2D(start, start + 1), new Point2D(start + 2, start + 3),
     new Point2D(start + 4, start + 5), new Point2D(start + 6, start + 7));
@@ -112,14 +110,14 @@ Check(allRejected.AcceptedTagIndices.Count == 0 && allRejected.Covariance == nul
     && allRejected.Quality.Ambiguity == 1 && double.IsPositiveInfinity(allRejected.Quality.ReprojectionErrorPixels),
     "all-rejected output retains conservative quality and null covariance");
 
-intrinsics.FocalLength = (900, 910);
-intrinsics.PrincipalPoint = (320, 310);
-intrinsics.SensorResolution = (640, 640);
-solver.RefreshIntrinsics(intrinsics);
+solver.RefreshIntrinsics(new CameraIntrinsics(900, 910, 320, 310, 640, 640));
 PoseLibNatives.Status = 1;
 solver.PoseLibSolve(detections);
 Check(PoseLibNatives.CameraParams.SequenceEqual(new double[] { 900, 910, 320, 310 })
     && PoseLibNatives.Width == 640 && PoseLibNatives.Height == 640, "refresh still uses new intrinsics/resolution");
 
-assertions += await LayoutChecks.Run();
+Check(new PoseLibSolver(layout).PoseLibSolve(detections) == null, "no solve before intrinsics are set");
+
+assertions += IntrinsicsChecks.Run();
+assertions += LayoutChecks.Run();
 Console.WriteLine($"PoseLib packing checks: {assertions} assertions passed.");

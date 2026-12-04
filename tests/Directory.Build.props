@@ -1,0 +1,10 @@
+<Project>
+  <PropertyGroup>
+    <!-- Root of the Unity-free app code. Everything here except Unity/ is the QuestX.Portable assembly. -->
+    <QuestXSource>$(MSBuildThisFileDirectory)../unity/Assets/QuestX</QuestXSource>
+    <ProtoSource>$(MSBuildThisFileDirectory)../protos</ProtoSource>
+    <!-- A test type with the same name as a production type silently replaces it, so checks
+         keep passing against a stale copy. Stubs may stand in only for code the test does not compile. -->
+    <WarningsAsErrors>$(WarningsAsErrors);CS0436</WarningsAsErrors>
+  </PropertyGroup>
+</Project>

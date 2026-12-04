@@ -10,7 +10,7 @@ using QuestX.Utils;
 
 internal static class LayoutChecks
 {
-    public static async Task<int> Run()
+    public static int Run()
     {
         int assertions = 0;
         void Check(bool condition, string message)
@@ -81,7 +81,6 @@ internal static class LayoutChecks
         // Exercise the real public loader, including validation failures retaining prior data.
         string directory = Path.Combine(Path.GetTempPath(), "questx-packing-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
-        FileManager.Root = directory;
         string path = Path.Combine(directory, "layout.json");
         void Write(AprilTagFieldEntry[] entries) => File.WriteAllText(path, JsonConvert.SerializeObject(new
         {
@@ -100,12 +99,12 @@ internal static class LayoutChecks
         try
         {
             Write(new[] { Entry(7, 1), Entry(8, 2) });
-            await layout.LoadJsonFromFileAsync("layout.json");
+            layout.TryLoadFromFile(path);
             var loaded = layout.GetTagCorners(7);
             Check(layout.IsLoaded && layout.ContainsId(7) && layout.ContainsId(8) && layout.LoadedFile == "layout.json",
                 "valid load retains ID validation and metadata");
             Write(new[] { Entry(7, 40), Entry(9, 2) });
-            await layout.LoadJsonFromFileAsync("layout.json");
+            layout.TryLoadFromFile(path);
             var reloaded = layout.GetTagCorners(7);
             Check(layout.IsLoaded && !layout.ContainsId(8) && layout.ContainsId(9)
                 && Math.Abs(reloaded[0].X - loaded[0].X - 39) < 1e-12, "reload invalidates corners and rebuilds known IDs");
@@ -114,19 +113,19 @@ internal static class LayoutChecks
             foreach (string invalid in new[] { "{broken", "{\"tags\":[]}", "{\"tags\":[{\"ID\":7}],\"field\":{\"length\":16,\"width\":8}}" })
             {
                 File.WriteAllText(path, invalid);
-                await layout.LoadJsonFromFileAsync("layout.json");
+                layout.TryLoadFromFile(path);
                 Check(!layout.IsLoaded && layout.LoadError.Length > 0 && ReferenceEquals(validTags, layout.Tags)
                     && ReferenceEquals(reloaded[0], layout.GetTagCorners(7)[0]), "failed load retains previous data and corners");
             }
             Write(new[] { Entry(7, 50), Entry(7, 60) });
-            await layout.LoadJsonFromFileAsync("layout.json");
+            layout.TryLoadFromFile(path);
             Check(ReferenceEquals(validTags, layout.Tags) && !layout.IsLoaded, "duplicate-ID load is still rejected");
             File.Delete(path);
-            await layout.LoadJsonFromFileAsync("layout.json");
+            layout.TryLoadFromFile(path);
             Check(ReferenceEquals(validTags, layout.Tags) && ReferenceEquals(reloaded[0], layout.GetTagCorners(7)[0]),
                 "missing-file load retains previous geometry");
             Write(new[] { Entry(7, 70) });
-            await layout.LoadJsonFromFileAsync("layout.json");
+            layout.TryLoadFromFile(path);
             Check(layout.IsLoaded && Math.Abs(layout.GetTagCorners(7)[0].X - loaded[0].X - 69) < 1e-12,
                 "successful reload after failure refreshes geometry");
         }

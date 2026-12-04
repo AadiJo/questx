@@ -1,0 +1,38 @@
+<!--
+  Builds the QuestX.Portable assembly outside Unity: every .cs under unity/Assets/QuestX except
+  Unity/ (the engine-bound QuestX assembly) and Generated/ (protoc output for Unity, regenerated
+  here from protos/). Unity compiles the same files from QuestX.Portable.asmdef with
+  noEngineReferences, so a UnityEngine dependency fails both builds.
+  Test projects reference this instead of linking production files one by one.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- Match Unity 6's scripting profile and compiler so code that builds here builds there. -->
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AssemblyName>QuestX.Portable</AssemblyName>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <NuGetAudit>false</NuGetAudit>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(QuestXSource)/**/*.cs" Exclude="$(QuestXSource)/Unity/**;$(QuestXSource)/Generated/**" LinkBase="QuestX" />
+    <Protobuf Include="$(ProtoSource)/*.proto" ProtoRoot="$(ProtoSource)" GrpcServices="None" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Same versions as unity/Assets/packages.config. -->
+    <PackageReference Include="EmbedIO" Version="3.5.2" />
+    <PackageReference Include="Google.Protobuf" Version="3.35.1" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+    <PackageReference Include="sqlite-net-pcl" Version="1.11.285" />
+    <PackageReference Include="Grpc.Tools" Version="2.72.0" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Checks that exercise internal helpers directly. -->
+    <InternalsVisibleTo Include="MeasurementChecks" />
+    <InternalsVisibleTo Include="FrameWorkerChecks" />
+    <InternalsVisibleTo Include="MjpegStreamChecks" />
+    <InternalsVisibleTo Include="NetworkAddressChecks" />
+    <InternalsVisibleTo Include="PreviewChecks" />
+  </ItemGroup>
+</Project>
