@@ -12,7 +12,7 @@ These checks reference `tests/portable`, which builds the production `QuestX.Por
 - **3D views**: the robot mount maps poses both ways with meters and degrees; the single-tag camera-frame solve matches the field geometry for upright, rolled, and upside-down cameras; the display-only VIO-to-field alignment lands on the true pose, reports the planar and yaw correction at the next solve, and refuses captures across epochs, outside the history, or while not tracking; and a robot-pose reset through a tilted, rotated mount publishes the requested position and yaw.
 - **Sample frames**: realistic single-tag and two-tag v3 and v4 arrays built by the production solver, covariance, and encoder; the run prints the v4 arrays and their standard deviations.
 
-Add `--export-fixtures` to regenerate the fixtures in `questx-lib/src/test/resources/measurement-v3/` and `measurement-v4/` for the Java decoder tests.
+Add `--export-fixtures` to regenerate the fixtures in `questx-lib/src/test/resources/measurement-v2/`, `measurement-v3/` and `measurement-v4/` for the Java decoder tests. The v2 fixtures are the VIO frame and the v2 AprilTag array.
 
 The build generates the C# protobuf classes from `protos/` itself (Grpc.Tools), so no manual protoc step is needed.
 

@@ -9,7 +9,7 @@ using QuestX.QuestX.Geometry;
 /// <summary>Checks the v3 and v4 AprilTag arrays and Limelight raw fiducials; exports Java fixtures.</summary>
 static class WireChecks
 {
-    // Synthetic v3 fixture values; --export-fixtures also writes v4.
+    // Synthetic fixture values for v3 and v4. The v2 fixtures use their own pose (see ExportV2).
     static readonly Pose3d FixturePose = new Pose3d(
         1.25, -2.5, 0.75, new Rotation3d(0.12, 0.3, 0.6));
 
@@ -178,7 +178,27 @@ static class WireChecks
         Write(v4, "apriltag", AprilTagV4Fixture());
         Write(v4, "apriltag-single-tag", singleTag.V4);
         Write(v4, "apriltag-two-tags", twoTags.V4);
-        Console.WriteLine("Exported v3 and v4 fixtures to " + Path.GetDirectoryName(v3));
+        ExportV2(Path.Combine(repositoryRoot, "questx-lib/src/test/resources/measurement-v2"));
+        Console.WriteLine("Exported v2, v3 and v4 fixtures to " + Path.GetDirectoryName(v3));
+    }
+
+    /// <summary>
+    /// The v2 VIO and AprilTag arrays. The values use every bit of the 64-bit sequence and
+    /// capture time, so the Java decoder is checked for precision loss.
+    /// </summary>
+    static void ExportV2(string directory)
+    {
+        Directory.CreateDirectory(directory);
+        var pose = new Pose3d(1.25, -2.5, 0.75, new Rotation3d(new Quaternion(0.5, 0.5, -0.5, 0.5)));
+        var vio = new double[MeasurementWireFormat.VioLength];
+        MeasurementWireFormat.WriteVio(vio, 0xfedcba9876543210UL, 0x0020000000000001L, 12.5, pose, true, uint.MaxValue);
+        Write(directory, "vio", vio);
+        MeasurementWireFormat.WriteVio(vio, 0, 1234567, 0.25, Pose3d.Zero, false, 0);
+        Write(directory, "vio-restarted", vio);
+        var tags = new double[MeasurementWireFormat.AprilTagHeaderLength + 3];
+        MeasurementWireFormat.WriteAprilTag(tags, 42, 987654321, 4.5, pose, new[] { 1, 22, 586 }, 10, 12,
+            10.0 / 12, 2.75, 0.1, 0.2, 0.3, 0.01, 0.02, 0.03);
+        Write(directory, "apriltag", tags);
     }
 
     public static string Format(double[] values) =>

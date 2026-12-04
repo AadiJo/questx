@@ -26,8 +26,7 @@ class MeasurementWireFormatTest {
 
   private double[] fixture(String directory, String name) throws IOException {
     try (var input = getClass().getResourceAsStream("/" + directory + "/" + name + ".txt")) {
-      assertNotNull(
-          input, "Generate fixtures using QuestX.Editor.CI.MeasurementWireFixtures.Export");
+      assertNotNull(input, "Generate fixtures with tests/measurement-checks and --export-fixtures");
       return Arrays.stream(
               new String(input.readAllBytes(), StandardCharsets.UTF_8).trim().split(","))
           .mapToDouble(Double::parseDouble)
