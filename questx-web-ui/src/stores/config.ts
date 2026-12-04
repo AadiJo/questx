@@ -2,28 +2,20 @@
 
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import type { ConfigResponse, StreamModeModel, AprilTagDetectorMode, CameraOrientation, RobotToQuest } from '../types'
+import type { ConfigResponse, ConfigUpdateRequest, SimpleResponse, StreamModeModel, AprilTagDetectorMode, CameraOrientation, RobotToQuest } from '../types'
 import { configApi } from '../api/config'
 
 export const useConfigStore = defineStore('config', () => {
   // State
   const config = ref<ConfigResponse | null>(null)
-  const isLoading = ref(false)
   const error = ref<string | null>(null)
-  const lastUpdated = ref<number>(0)
 
   // Actions
-  async function loadConfig(showLoading = true) {
-    // Only show loading spinner on initial load, not during polling
-    if (showLoading && config.value === null) {
-      isLoading.value = true
-    }
+  async function loadConfig() {
     error.value = null
-    
+
     try {
-      const data = await configApi.getConfig()
-      config.value = data
-      lastUpdated.value = Date.now()
+      config.value = await configApi.getConfig()
       return true
     } catch (err) {
       if (err instanceof Error && err.message.includes('Failed to fetch')) {
@@ -32,200 +24,55 @@ export const useConfigStore = defineStore('config', () => {
         error.value = err instanceof Error ? err.message : 'Failed to load config'
       }
       return false
-    } finally {
-      isLoading.value = false
     }
   }
 
-  async function updateTeamNumber(value: number) {
+  // Sends a request and runs onSuccess if the server accepts it. Failures are
+  // stored in error and reported as false.
+  async function send(request: () => Promise<SimpleResponse>, onSuccess: () => unknown, failure = 'Failed to update') {
     try {
-      const response = await configApi.updateConfig({ teamNumber: value })
+      const response = await request()
       if (response.success) {
-        await loadConfig(false)
+        await onSuccess()
       }
       return response.success
     } catch (err) {
-      error.value = err instanceof Error ? err.message : 'Failed to update'
+      error.value = err instanceof Error ? err.message : failure
       return false
     }
   }
 
-  async function updateDebugIpOverride(value: string) {
-    try {
-      const response = await configApi.updateConfig({ debugIpOverride: value })
-      if (response.success) {
-        await loadConfig(false)
-      }
-      return response.success
-    } catch (err) {
-      error.value = err instanceof Error ? err.message : 'Failed to update'
-      return false
-    }
-  }
+  const update = (change: ConfigUpdateRequest) => send(() => configApi.updateConfig(change), loadConfig)
 
-  async function updateAllowedPoseResetTimeoutMs(value: number) {
-    try {
-      const response = await configApi.updateConfig({ allowedPoseResetTimeoutMs: value })
-      if (response.success) {
-        await loadConfig(false)
-      }
-      return response.success
-    } catch (err) {
-      error.value = err instanceof Error ? err.message : 'Failed to update'
-      return false
-    }
-  }
+  const updateTeamNumber = (value: number) => update({ teamNumber: value })
+  const updateDebugIpOverride = (value: string) => update({ debugIpOverride: value })
+  const updateAllowedPoseResetTimeoutMs = (value: number) => update({ allowedPoseResetTimeoutMs: value })
+  const updateEnableAutoStartOnBoot = (value: boolean) => update({ enableAutoStartOnBoot: value })
+  const updateEnableDebugLogging = (value: boolean) => update({ enableDebugLogging: value })
+  const updateEnablePassthroughStream = (value: boolean) => update({ enablePassthroughStream: value })
+  const updateEnableHighQualityStream = (value: boolean) => update({ enableHighQualityStream: value })
+  const updateCameraOrientation = (value: CameraOrientation) => update({ cameraOrientation: value })
+  const updatePreviewScale = (value: number) => update({ previewScale: value })
+  const updateRobotToQuest = (value: RobotToQuest) => update({ robotToQuest: value })
+  const updateEnableAprilTagDetector = (value: boolean) => update({ enableAprilTagDetector: value })
 
-  async function updateEnableAutoStartOnBoot(value: boolean) {
-    try {
-      const response = await configApi.updateConfig({ enableAutoStartOnBoot: value })
-      if (response.success) {
-        await loadConfig(false)
-      }
-      return response.success
-    } catch (err) {
-      error.value = err instanceof Error ? err.message : 'Failed to update'
-      return false
-    }
-  }
+  const updateStreamMode = (value: StreamModeModel) =>
+    send(() => configApi.updateConfig({ streamMode: value }), () => {
+      if (config.value) config.value.streamMode = value
+    })
 
-  async function updateEnableDebugLogging(value: boolean) {
-    try {
-      const response = await configApi.updateConfig({ enableDebugLogging: value })
-      if (response.success) {
-        await loadConfig(false)
-      }
-      return response.success
-    } catch (err) {
-      error.value = err instanceof Error ? err.message : 'Failed to update'
-      return false
-    }
-  }
+  const updateAprilTagDetectorMode = (value: AprilTagDetectorMode) =>
+    send(() => configApi.updateConfig({ aprilTagDetectorMode: value }), () => {
+      if (config.value) config.value.aprilTagDetectorMode = value
+    })
 
-  async function updateEnablePassthroughStream(value: boolean) {
-    try {
-      const response = await configApi.updateConfig({ enablePassthroughStream: value })
-      if (response.success) {
-        await loadConfig(false)
-      }
-      return response.success
-    } catch (err) {
-      error.value = err instanceof Error ? err.message : 'Failed to update'
-      return false
-    }
-  }
-
-  async function updateEnableHighQualityStream(value: boolean) {
-    try {
-      const response = await configApi.updateConfig({ enableHighQualityStream: value })
-      if (response.success) {
-        await loadConfig(false)
-      }
-      return response.success
-    } catch (err) {
-      error.value = err instanceof Error ? err.message : 'Failed to update'
-      return false
-    }
-  }
-
-  async function updateCameraOrientation(value: CameraOrientation) {
-    try {
-      const response = await configApi.updateConfig({ cameraOrientation: value })
-      if (response.success) {
-        await loadConfig(false)
-      }
-      return response.success
-    } catch (err) {
-      error.value = err instanceof Error ? err.message : 'Failed to update'
-      return false
-    }
-  }
-
-  async function updatePreviewScale(value: number) {
-    try {
-      const response = await configApi.updateConfig({ previewScale: value })
-      if (response.success) {
-        await loadConfig(false)
-      }
-      return response.success
-    } catch (err) {
-      error.value = err instanceof Error ? err.message : 'Failed to update'
-      return false
-    }
-  }
-
-  async function updateRobotToQuest(value: RobotToQuest) {
-    try {
-      const response = await configApi.updateConfig({ robotToQuest: value })
-      if (response.success) {
-        await loadConfig(false)
-      }
-      return response.success
-    } catch (err) {
-      error.value = err instanceof Error ? err.message : 'Failed to update'
-      return false
-    }
-  }
-
-  async function updateStreamMode(value: StreamModeModel) {
-    try {
-      const response = await configApi.updateConfig({ streamMode: value })
-      if (response.success && config.value) {
-        config.value.streamMode = value
-      }
-      return response.success
-    } catch (err) {
-      error.value = err instanceof Error ? err.message : 'Failed to update'
-      return false
-    }
-  }
-
-  async function updateEnableAprilTagDetector(value: boolean) {
-    try {
-      const response = await configApi.updateConfig({ enableAprilTagDetector: value })
-      if (response.success) {
-        await loadConfig(false)
-      }
-      return response.success
-    } catch (err) {
-      error.value = err instanceof Error ? err.message : 'Failed to update'
-      return false
-    }
-  }
-
-  async function updateAprilTagDetectorMode(value: AprilTagDetectorMode) {
-    try {
-      const response = await configApi.updateConfig({ aprilTagDetectorMode: value })
-      if (response.success && config.value) {
-        config.value.aprilTagDetectorMode = value
-      }
-      return response.success
-    } catch (err) {
-      error.value = err instanceof Error ? err.message : 'Failed to update'
-      return false
-    }
-  }
-
-  async function resetToDefaults() {
-    try {
-      const response = await configApi.resetConfig()
-      if (response.success) {
-        await loadConfig(false)
-      }
-      return response.success
-    } catch (err) {
-      error.value = err instanceof Error ? err.message : 'Failed to reset'
-      return false
-    }
-  }
+  const resetToDefaults = () => send(() => configApi.resetConfig(), loadConfig, 'Failed to reset')
 
   return {
     // State
     config,
-    isLoading,
     error,
-    lastUpdated,
-    
+
     // Actions
     loadConfig,
     updateTeamNumber,

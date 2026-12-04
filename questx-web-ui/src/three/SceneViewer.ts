@@ -9,6 +9,7 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import type { PoseJson, RobotToQuest, SceneLayout, SceneResponse, SceneTagStatus } from '../types'
 import { TAG_CELLS, tag36h11Cells } from './aprilTag36h11'
+import { disposeTree } from './dispose'
 import { buildFieldModel } from './fieldModels'
 import { frustumDirections, mountQuat, yawOf } from './mountMath'
 import { BUMPER_COLORS, RobotModel } from './robotModel'
@@ -205,19 +206,6 @@ class TagMesh extends THREE.Group {
     this.outline.visible = color !== null
     if (color !== null) (this.outline.material as THREE.MeshBasicMaterial).color.setHex(color)
   }
-}
-
-/** Frees the GPU buffers and textures of an object that is no longer drawn. */
-function disposeTree(root: THREE.Object3D) {
-  root.traverse(object => {
-    const mesh = object as THREE.Mesh
-    mesh.geometry?.dispose()
-    const materials = Array.isArray(mesh.material) ? mesh.material : mesh.material ? [mesh.material] : []
-    for (const material of materials) {
-      ;(material as THREE.MeshBasicMaterial).map?.dispose()
-      material.dispose()
-    }
-  })
 }
 
 function setOpacity(group: THREE.Object3D, opacity: number) {

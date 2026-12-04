@@ -127,7 +127,7 @@ async function performRename(layout: AprilTagFieldLayoutEntry) {
     toast(`Renamed to ${result.newFileName}`)
     renaming.value = null
     if (editing.value?.fileName === layout.fileName) resetForm()
-    await Promise.all([refreshFieldLayouts(), configStore.loadConfig(false)])
+    await Promise.all([refreshFieldLayouts(), configStore.loadConfig()])
   } catch (error) {
     toast(errorText('Rename failed', error), 'error')
   } finally {
@@ -142,7 +142,7 @@ async function remove(layout: AprilTagFieldLayoutEntry) {
       ? `Deleted ${result.deletedFileName}. Falling back to ${result.fellBackTo}`
       : `Deleted ${result.deletedFileName}`)
     if (editing.value?.fileName === layout.fileName) resetForm()
-    await Promise.all([refreshFieldLayouts(), configStore.loadConfig(false)])
+    await Promise.all([refreshFieldLayouts(), configStore.loadConfig()])
   } catch (error) {
     toast(errorText('Delete failed', error), 'error')
   }

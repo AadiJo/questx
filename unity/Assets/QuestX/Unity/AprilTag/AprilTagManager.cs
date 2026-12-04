@@ -55,7 +55,6 @@ namespace QuestX.QuestX.AprilTag
         // Owned by the worker thread while it runs: created on enable before the worker starts,
         // swapped by the worker on a backend change, and disposed after the worker stops.
         private ITagDetector tagDetector;
-        private TagDetectorBackend detectorBackend = TagDetectorBackend.NAPA;
 
         /// <summary>Backend the worker should run; it swaps detectors before its next frame.</summary>
         private volatile int requestedBackend = (int)TagDetectorBackend.NAPA;
@@ -480,14 +479,15 @@ namespace QuestX.QuestX.AprilTag
                     return;
                 }
 
+                var backend = (TagDetectorBackend)requestedBackend;
                 try
                 {
-                    SetDetector(CreateDetector(detectorBackend), detectorBackend);
+                    SetDetector(CreateDetector(backend), backend);
                 }
                 catch (Exception ex)
                 {
                     QueuedLogger.LogError($"Failed to allocate tag detector: {ex.Message}");
-                    SetDetector(null, detectorBackend);
+                    SetDetector(null, backend);
                     return;
                 }
 
@@ -495,7 +495,6 @@ namespace QuestX.QuestX.AprilTag
                 nextFrameExposureSeconds = 0;
                 nextMeasurementLogAtMs = 0;
                 int generation = Interlocked.Increment(ref pipelineGeneration);
-                requestedBackend = (int)detectorBackend;
                 detectorActive = true;
                 Overlay.SetEnabled(true);
                 lock (diagnosticsLock)
@@ -640,7 +639,7 @@ namespace QuestX.QuestX.AprilTag
                     $"AprilTag detector disable: detector dispose failed: {ex.Message}"
                 );
             }
-            SetDetector(null, detectorBackend);
+            SetDetector(null, (TagDetectorBackend)requestedBackend);
             previewEncoder.Reset();
 
             lock (slotLock)
@@ -697,7 +696,6 @@ namespace QuestX.QuestX.AprilTag
 
         private void OnAprilTagDetectorBackendChanged(TagDetectorBackend backend)
         {
-            detectorBackend = backend;
             // The worker owns the detector while it runs; it swaps before its next frame.
             requestedBackend = (int)backend;
         }
@@ -746,16 +744,6 @@ namespace QuestX.QuestX.AprilTag
         {
             Overlay.Clear();
             Scene.Clear();
-            if (
-                configuration.Mode
-                == Config.Config.AprilTagDetectorMode.DetectionMode.ANCHOR_ENHANCED
-            )
-            {
-                throw new NotImplementedException(
-                    "ANCHOR_ENHANCED has not been implemented yet! Please check for a later release."
-                );
-            }
-
             // Cache the requested resolution so OnEnableAprilTagDetectorChanged(true)
             // can re-reserve at the right size, and so we can detect FPS-only changes
             // below to skip an unnecessary camera bounce.
@@ -851,13 +839,16 @@ namespace QuestX.QuestX.AprilTag
             }
         }
 
+        private static bool IsValidExposureAge(double seconds) =>
+            seconds >= QuestXConstants.AprilTag.MIN_CAMERA_EXPOSURE_AGE_SECONDS
+            && seconds <= QuestXConstants.AprilTag.MAX_CAMERA_EXPOSURE_AGE_SECONDS;
+
         /// <summary>
-        /// Paces detection against exposure times instead of sleeping after each frame. The
-        /// camera delivers frames on a fixed grid, so 30 Hz takes every second 60 Hz frame;
-        /// sleeping a full period after the work instead landed on every second or third
-        /// frame (about 23 Hz). The schedule advances by whole periods so rates that don't
-        /// divide the camera's (24 Hz) still average out, and re-anchors on this frame after a
-        /// stall or a timestamp jump.
+        /// Paces detection against exposure times. The camera delivers frames on a fixed grid,
+        /// so 30 Hz takes every second 60 Hz frame; sleeping a full period after the work
+        /// would skip to every second or third frame. The schedule advances by whole periods
+        /// so rates that don't divide the camera's (24 Hz) still average out, and re-anchors
+        /// on this frame after a stall or a timestamp jump.
         /// </summary>
         private bool IsFrameDue(double exposureSeconds, double period)
         {
@@ -983,13 +974,11 @@ namespace QuestX.QuestX.AprilTag
                 }
                 Interlocked.Increment(ref cameraUpdateCount);
 
-                // The camera timestamp is the hardware exposure time in UTC. Convert its
-                // age into both app-time and NT-time domains so the robot receives the
-                // measurement time rather than the later processing time. Clamp the
-                // age because the wall clock can step and a bad timestamp should not poison
-                // the robot estimator's history buffer.
+                // The camera timestamp is the hardware exposure time in UTC. Its age is
+                // converted to app time and NT time so the robot gets the exposure time, not
+                // the later processing time.
                 double exposureAgeSeconds = (DateTime.UtcNow - cameraAccess.Timestamp).TotalSeconds;
-                if (exposureAgeSeconds < -0.01 || exposureAgeSeconds > 0.5)
+                if (!IsValidExposureAge(exposureAgeSeconds))
                 {
                     RecordOutcome(
                         "Camera timestamp invalid",
@@ -1008,7 +997,7 @@ namespace QuestX.QuestX.AprilTag
                     continue;
                 }
 
-                // Both buffers are still being read back or detected. Drop this frame without
+                // Every slot is still being read back or detected. Drop this frame without
                 // advancing the schedule, so the next camera frame is taken once one frees.
                 if (!HasFreeSlot())
                 {
@@ -1341,14 +1330,9 @@ namespace QuestX.QuestX.AprilTag
                 detectTime.Add(detectMilliseconds);
             }
 
-            // Apply two filters before counting / solving:
-            //   1) User's ignored-IDs blacklist (empty set keeps every detection).
-            //   2) Drop detections whose ID is not in the loaded field layout.
-            //      tag36h11 readily produces false positives at high resolution
-            //      (e.g. lab logs show ID 554 decoding from random texture). Feeding
-            //      such an ID to PoseLib mismatches the 2D/3D corner buffer lengths
-            //      (8 push, 0 push) and produces a garbage pose tens of meters out,
-            //      which the estimator then has to reject as a position jump.
+            // Solve only with tags that are in the field layout and not ignored. tag36h11
+            // decodes false positives from texture at high resolution, and PoseLib needs a
+            // 3D corner for every detection.
             var kept = new List<TagDetection>(detections.Count);
             int ignoredCount = 0;
             int unknownIdCount = 0;
@@ -1357,10 +1341,7 @@ namespace QuestX.QuestX.AprilTag
             {
                 var detection = detections[i];
                 rawIds[i] = detection.Id;
-                var status =
-                    slot.IgnoredIds.Contains(detection.Id) ? AprilTagSceneTagStatus.Ignored
-                    : aprilTagFieldLayout.ContainsId(detection.Id) ? AprilTagSceneTagStatus.Used
-                    : AprilTagSceneTagStatus.Unknown;
+                var status = Classify(detection.Id, slot);
                 if (status == AprilTagSceneTagStatus.Ignored)
                 {
                     ignoredCount++;
@@ -1467,11 +1448,7 @@ namespace QuestX.QuestX.AprilTag
                 // Keep ignored and unknown tags visible even if this frame had no usable pose.
                 if (sceneTags != null)
                 {
-                    var status =
-                        slot.IgnoredIds.Contains(detection.Id) ? AprilTagSceneTagStatus.Ignored
-                        : aprilTagFieldLayout.ContainsId(detection.Id) ? AprilTagSceneTagStatus.Used
-                        : AprilTagSceneTagStatus.Unknown;
-                    sceneTags[i] = BuildSceneTag(detection, status);
+                    sceneTags[i] = BuildSceneTag(detection, Classify(detection.Id, slot));
                 }
                 if (overlayTags != null)
                 {
@@ -2036,7 +2013,7 @@ namespace QuestX.QuestX.AprilTag
             }
             long nowUnixNs = (DateTime.UtcNow.Ticks - UnixEpochTicks) * 100;
             double exposureAgeSeconds = (nowUnixNs - frame.exposure_unix_ns) / 1e9;
-            if (exposureAgeSeconds < -0.01 || exposureAgeSeconds > 0.5)
+            if (!IsValidExposureAge(exposureAgeSeconds))
             {
                 RecordOutcome("Camera timestamp invalid", $"Exposure age {exposureAgeSeconds:F3}s");
                 return;
@@ -2173,6 +2150,11 @@ namespace QuestX.QuestX.AprilTag
                 return elapsed < 0.25;
             }
         }
+
+        private AprilTagSceneTagStatus Classify(int id, FrameSlot slot) =>
+            slot.IgnoredIds.Contains(id) ? AprilTagSceneTagStatus.Ignored
+            : aprilTagFieldLayout.ContainsId(id) ? AprilTagSceneTagStatus.Used
+            : AprilTagSceneTagStatus.Unknown;
 
         // Worker thread. A replaced pending frame must not consume a preview opportunity.
         private bool ShouldBuildOverlay(FrameSlot slot)
