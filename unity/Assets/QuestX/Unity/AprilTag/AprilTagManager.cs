@@ -70,7 +70,6 @@ namespace QuestX.QuestX.AprilTag
 
         private readonly MonoBehaviour coroutineHost;
         private Coroutine captureCoroutine;
-        private float frameDelaySeconds;
 
         private CaptureBackend activeCapture = CaptureBackend.Mruk;
 
@@ -169,13 +168,21 @@ namespace QuestX.QuestX.AprilTag
         private bool detectorActive;
 
         /// <summary>
-        /// Set of tag IDs to drop from each frame's detections (blacklist). Empty = detect every tag.
-        /// Rebuilt from <c>Config.AprilTagDetectorMode.IgnoredIds</c> on every config change and
-        /// never mutated afterwards, so frames on the worker can share it.
+        /// Detection settings from the config. Written on the main thread and read by the
+        /// native capture thread, so a config change replaces the whole object.
         /// </summary>
-        private HashSet<int> ignoredIdSet = new HashSet<int>();
-        private double maxDistance;
-        private int minimumNumberOfTags;
+        private sealed class DetectionSettings
+        {
+            /// <summary>Tag IDs dropped from each frame. Never mutated, so frames can share it.</summary>
+            public HashSet<int> IgnoredIds = new HashSet<int>();
+            public double MaxDistance;
+            public int MinimumNumberOfTags;
+            public double FrameDelaySeconds;
+        }
+
+        private DetectionSettings settings = new DetectionSettings();
+
+        private DetectionSettings Settings => Volatile.Read(ref settings);
 
         /// <summary>
         /// Most recently requested camera resolution. Used to skip arbiter re-reservations
@@ -267,10 +274,7 @@ namespace QuestX.QuestX.AprilTag
             this.configManager = configManager;
             this.aprilTagFieldLayout = aprilTagFieldLayout;
             this.coroutineHost = coroutineHost;
-            poseLibSolver = new PoseLibSolver(
-                aprilTagFieldLayout,
-                cameraAccess.Intrinsics.ToPortable()
-            );
+            poseLibSolver = new PoseLibSolver(aprilTagFieldLayout);
             captureOverridePath = Path.Combine(
                 Application.persistentDataPath,
                 "capture-backend.txt"
@@ -414,9 +418,14 @@ namespace QuestX.QuestX.AprilTag
                     return false;
                 }
 
-                // The worker applies these to PoseLib before solving the next frame that
-                // carries this version.
-                cachedIntrinsics = cameraAccess.Intrinsics.ToPortable();
+                // Meta reports sensor-space intrinsics; tag corners are in image pixels. The
+                // worker applies these to PoseLib before solving the next frame that carries
+                // this version.
+                if (!cameraAccess.Intrinsics.TryToImage(targetWidth, targetHeight, out var image))
+                {
+                    return false;
+                }
+                cachedIntrinsics = image;
                 cachedIntrinsicsVersion++;
                 cachedIntrinsicsResolution = new Vector2Int(targetWidth, targetHeight);
                 intrinsicsStale = false;
@@ -778,15 +787,20 @@ namespace QuestX.QuestX.AprilTag
                 );
             }
 
-            frameDelaySeconds = 1.0f / configuration.Framerate;
-            // Replace, never mutate: frames already handed to the worker keep the set they
-            // were captured with.
-            ignoredIdSet =
-                configuration.IgnoredIds == null
-                    ? new HashSet<int>()
-                    : new HashSet<int>(configuration.IgnoredIds);
-            maxDistance = configuration.MaxDistance;
-            minimumNumberOfTags = configuration.MinimumNumberOfTags;
+            Volatile.Write(
+                ref settings,
+                new DetectionSettings
+                {
+                    IgnoredIds =
+                        configuration.IgnoredIds == null
+                            ? new HashSet<int>()
+                            : new HashSet<int>(configuration.IgnoredIds),
+                    MaxDistance = configuration.MaxDistance,
+                    MinimumNumberOfTags = configuration.MinimumNumberOfTags,
+                    FrameDelaySeconds =
+                        configuration.Framerate > 0 ? 1.0 / configuration.Framerate : 0,
+                }
+            );
         }
 
         /// <summary>Returns an immutable copy of the latest detector diagnostics.</summary>
@@ -845,16 +859,15 @@ namespace QuestX.QuestX.AprilTag
         /// divide the camera's (24 Hz) still average out, and re-anchors on this frame after a
         /// stall or a timestamp jump.
         /// </summary>
-        private bool IsFrameDue(double exposureSeconds)
+        private bool IsFrameDue(double exposureSeconds, double period)
         {
             double early = nextFrameExposureSeconds - exposureSeconds;
-            return !(early > FrameScheduleToleranceSeconds && early <= frameDelaySeconds);
+            return !(early > FrameScheduleToleranceSeconds && early <= period);
         }
 
         /// <summary>Advances the schedule past a frame that <see cref="IsFrameDue"/> accepted.</summary>
-        private void TakeFrame(double exposureSeconds)
+        private void TakeFrame(double exposureSeconds, double period)
         {
-            double period = frameDelaySeconds;
             double early = nextFrameExposureSeconds - exposureSeconds;
             nextFrameExposureSeconds =
                 (Math.Abs(early) > period ? exposureSeconds : nextFrameExposureSeconds) + period;
@@ -957,7 +970,7 @@ namespace QuestX.QuestX.AprilTag
                 // dispatched, the camera is still off; skip the iteration.
                 if (!cameraAccess.enabled)
                 {
-                    yield return new WaitForSeconds(frameDelaySeconds);
+                    yield return new WaitForSeconds((float)Settings.FrameDelaySeconds);
                     continue;
                 }
 
@@ -982,13 +995,14 @@ namespace QuestX.QuestX.AprilTag
                         "Camera timestamp invalid",
                         $"Exposure age {exposureAgeSeconds:F3}s"
                     );
-                    yield return new WaitForSeconds(frameDelaySeconds);
+                    yield return new WaitForSeconds((float)Settings.FrameDelaySeconds);
                     continue;
                 }
                 exposureAgeSeconds = Math.Max(0.0, exposureAgeSeconds);
                 double exposureSeconds =
                     cameraAccess.Timestamp.Ticks / (double)TimeSpan.TicksPerSecond;
-                if (!IsFrameDue(exposureSeconds))
+                var current = Settings;
+                if (!IsFrameDue(exposureSeconds, current.FrameDelaySeconds))
                 {
                     yield return null;
                     continue;
@@ -1017,7 +1031,7 @@ namespace QuestX.QuestX.AprilTag
                 int actualH = currentRes.y;
                 if (actualW <= 0 || actualH <= 0)
                 {
-                    yield return new WaitForSeconds(frameDelaySeconds);
+                    yield return new WaitForSeconds((float)Settings.FrameDelaySeconds);
                     continue;
                 }
 
@@ -1033,7 +1047,7 @@ namespace QuestX.QuestX.AprilTag
                             "Waiting for camera intrinsics",
                             $"Intrinsics unavailable for {actualW}x{actualH}"
                         );
-                        yield return new WaitForSeconds(frameDelaySeconds);
+                        yield return new WaitForSeconds((float)Settings.FrameDelaySeconds);
                         continue;
                     }
 
@@ -1065,7 +1079,7 @@ namespace QuestX.QuestX.AprilTag
                             ),
                         captureAppTimestamp
                     );
-                    yield return new WaitForSeconds(frameDelaySeconds);
+                    yield return new WaitForSeconds((float)Settings.FrameDelaySeconds);
                     continue;
                 }
 
@@ -1076,7 +1090,7 @@ namespace QuestX.QuestX.AprilTag
                     yield return null;
                     continue;
                 }
-                TakeFrame(exposureSeconds);
+                TakeFrame(exposureSeconds, current.FrameDelaySeconds);
                 slot.Generation = Volatile.Read(ref pipelineGeneration);
                 slot.RequestedAt = Stopwatch.GetTimestamp();
                 slot.ExposureUtcTicks = cameraAccess.Timestamp.Ticks;
@@ -1088,9 +1102,9 @@ namespace QuestX.QuestX.AprilTag
                 slot.Intrinsics = cachedIntrinsics;
                 slot.IntrinsicsVersion = cachedIntrinsicsVersion;
                 slot.LensOffset = cameraAccess.Intrinsics.LensOffset;
-                slot.IgnoredIds = ignoredIdSet;
-                slot.MaxDistance = maxDistance;
-                slot.MinimumNumberOfTags = minimumNumberOfTags;
+                slot.IgnoredIds = current.IgnoredIds;
+                slot.MaxDistance = current.MaxDistance;
+                slot.MinimumNumberOfTags = current.MinimumNumberOfTags;
                 slot.BuildScene = Scene.IsRequested;
                 CapturePreviewSettings(slot);
 
@@ -1104,7 +1118,7 @@ namespace QuestX.QuestX.AprilTag
                 {
                     ReleaseSlot(slot);
                     RecordCameraFailure(requestFailure, captureAppTimestamp);
-                    yield return new WaitForSeconds(frameDelaySeconds);
+                    yield return new WaitForSeconds((float)Settings.FrameDelaySeconds);
                     continue;
                 }
 
@@ -1921,7 +1935,7 @@ namespace QuestX.QuestX.AprilTag
                 currentResolution,
                 configuredFramerate
             );
-            cachedIntrinsics = camera.Intrinsics.ToPortable();
+            cachedIntrinsics = camera.Intrinsics;
             cachedIntrinsicsVersion++;
             cachedIntrinsicsResolution = currentResolution;
             intrinsicsStale = false;
@@ -2029,11 +2043,12 @@ namespace QuestX.QuestX.AprilTag
             }
             exposureAgeSeconds = Math.Max(0.0, exposureAgeSeconds);
             double exposureSeconds = frame.exposure_unix_ns / 1e9;
-            if (!IsFrameDue(exposureSeconds))
+            var current = Settings;
+            if (!IsFrameDue(exposureSeconds, current.FrameDelaySeconds))
             {
                 return;
             }
-            TakeFrame(exposureSeconds);
+            TakeFrame(exposureSeconds, current.FrameDelaySeconds);
             lock (diagnosticsLock)
             {
                 cameraFrameCount++;
@@ -2053,12 +2068,12 @@ namespace QuestX.QuestX.AprilTag
             slot.CapturedAtMs = now - exposureAgeSeconds * 1000.0;
             slot.Width = frame.width;
             slot.Height = frame.height;
-            slot.Intrinsics = session.Camera.Intrinsics.ToPortable();
+            slot.Intrinsics = session.Camera.Intrinsics;
             slot.IntrinsicsVersion = session.IntrinsicsVersion;
-            slot.LensOffset = session.Camera.Intrinsics.LensOffset;
-            slot.IgnoredIds = ignoredIdSet;
-            slot.MaxDistance = maxDistance;
-            slot.MinimumNumberOfTags = minimumNumberOfTags;
+            slot.LensOffset = session.Camera.LensOffset;
+            slot.IgnoredIds = current.IgnoredIds;
+            slot.MaxDistance = current.MaxDistance;
+            slot.MinimumNumberOfTags = current.MinimumNumberOfTags;
             slot.BuildScene = Scene.IsRequested;
             CapturePreviewSettings(slot);
             ProcessFrameOnWorker(slot);

@@ -25,23 +25,27 @@ namespace QuestX.Camera
         public Vector2Int Resolution { get; }
         public int Fps { get; }
 
+        /// <summary>Intrinsics in the pixel space of a <see cref="Resolution"/> frame.</summary>
+        public CameraIntrinsics Intrinsics { get; }
+
         /// <summary>
-        /// Intrinsics for <see cref="Resolution"/> and the lens pose, in the same conventions as
-        /// <see cref="PassthroughCameraAccess.Intrinsics"/>.
+        /// Lens pose, in the same conventions as <see cref="PassthroughCameraAccess.Intrinsics"/>.
         /// </summary>
-        public PassthroughCameraAccess.CameraIntrinsics Intrinsics { get; }
+        public Pose LensOffset { get; }
 
         private NativePassthroughCamera(
             string cameraId,
             Vector2Int resolution,
             int fps,
-            PassthroughCameraAccess.CameraIntrinsics intrinsics
+            CameraIntrinsics intrinsics,
+            Pose lensOffset
         )
         {
             CameraId = cameraId;
             Resolution = resolution;
             Fps = fps;
             Intrinsics = intrinsics;
+            LensOffset = lensOffset;
         }
 
         /// <summary>
@@ -85,6 +89,7 @@ namespace QuestX.Camera
                 }
             }
 
+            var intrinsics = ComputeIntrinsics(info, resolution);
             int started;
             fixed (byte* id = idBytes)
             {
@@ -100,7 +105,8 @@ namespace QuestX.Camera
                 cameraId,
                 resolution,
                 fps,
-                ComputeIntrinsics(info, resolution)
+                intrinsics,
+                ComputeLensOffset(info)
             )
             {
                 running = true,
@@ -108,50 +114,38 @@ namespace QuestX.Camera
         }
 
         /// <summary>
-        /// Scales the sensor calibration to an output resolution the way the camera produces it:
-        /// a centered crop of the active array to the output's aspect ratio, then a uniform scale.
-        /// The lens pose uses MRUK's conversion from Camera2's to Unity's axes.
+        /// Scales the active-array calibration to the output resolution. Throws
+        /// <see cref="InvalidOperationException"/> if the camera reports unusable calibration.
         /// </summary>
-        private static PassthroughCameraAccess.CameraIntrinsics ComputeIntrinsics(
-            QxCameraInfo info,
-            Vector2Int resolution
-        )
+        private static CameraIntrinsics ComputeIntrinsics(QxCameraInfo info, Vector2Int resolution)
         {
-            double sensorW = info.active_width > 0 ? info.active_width : resolution.x;
-            double sensorH = info.active_height > 0 ? info.active_height : resolution.y;
-            double scaleX = resolution.x / sensorW;
-            double scaleY = resolution.y / sensorH;
-            double max = Math.Max(scaleX, scaleY);
-            scaleX /= max;
-            scaleY /= max;
-            double cropX = sensorW * (1 - scaleX) * 0.5;
-            double cropY = sensorH * (1 - scaleY) * 0.5;
-            double toOutputX = resolution.x / (sensorW * scaleX);
-            double toOutputY = resolution.y / (sensorH * scaleY);
-
-            var t = new Vector3(
-                info.pose_translation[0],
-                info.pose_translation[1],
-                info.pose_translation[2]
+            var sensor = new CameraIntrinsics(
+                info.intrinsics[0],
+                info.intrinsics[1],
+                info.intrinsics[2],
+                info.intrinsics[3],
+                info.active_width > 0 ? info.active_width : resolution.x,
+                info.active_height > 0 ? info.active_height : resolution.y
             );
-            var r = info.pose_rotation;
-            return new PassthroughCameraAccess.CameraIntrinsics
+            if (!ImageIntrinsics.TryFromSensor(sensor, resolution.x, resolution.y, out var image))
             {
-                FocalLength = new Vector2(
-                    (float)(info.intrinsics[0] * toOutputX),
-                    (float)(info.intrinsics[1] * toOutputY)
-                ),
-                PrincipalPoint = new Vector2(
-                    (float)((info.intrinsics[2] - cropX) * toOutputX),
-                    (float)((info.intrinsics[3] - cropY) * toOutputY)
-                ),
-                SensorResolution = new Vector2Int((int)sensorW, (int)sensorH),
-                LensOffset = new Pose(
-                    new Vector3(t.x, t.y, -t.z),
-                    Quaternion.Inverse(new Quaternion(-r[0], -r[1], r[2], r[3]))
-                        * Quaternion.Euler(180, 0, 0)
-                ),
-            };
+                throw new InvalidOperationException(
+                    $"Camera reported unusable intrinsics for {resolution.x}x{resolution.y}"
+                );
+            }
+            return image;
+        }
+
+        /// <summary>The lens pose, using MRUK's conversion from Camera2's to Unity's axes.</summary>
+        private static Pose ComputeLensOffset(QxCameraInfo info)
+        {
+            var t = info.pose_translation;
+            var r = info.pose_rotation;
+            return new Pose(
+                new Vector3(t[0], t[1], -t[2]),
+                Quaternion.Inverse(new Quaternion(-r[0], -r[1], r[2], r[3]))
+                    * Quaternion.Euler(180, 0, 0)
+            );
         }
 
         /// <summary>

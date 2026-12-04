@@ -129,10 +129,11 @@ poselib_estimate_absolute_pose_simple(
 )
 ```
 
-**Camera intrinsics** come from `PassthroughCameraAccess.Intrinsics`:
-- Focal length: `Intrinsics.FocalLength` (fx, fy)
-- Principal point: `Intrinsics.PrincipalPoint` (cx, cy)
-- Image dimensions: `Intrinsics.SensorResolution` (not `RequestedResolution` — they may differ if the capture resolution is downscaled)
+**Camera intrinsics** are in the pixel space of the detected image. Both camera paths report
+sensor-space calibration (`PassthroughCameraAccess.Intrinsics`, or the Camera2 active array on the
+native path); `ImageIntrinsics.TryFromSensor` crops the sensor to the image's aspect ratio around
+its center and scales it to the image size, as Meta's `CalcSensorCropRegion` does. PoseLib gets the
+image width and height, not `SensorResolution`.
 
 ### Memory Management
 
@@ -142,7 +143,7 @@ poselib_estimate_absolute_pose_simple(
 | `AprilTagDetectionResults` | Wraps a `zarray_t*`. `LibAprilTagDetector` copies each detection into a `TagDetection` and disposes the array before returning. |
 | `NapaTagDetector` | `IDisposable`. Owns the Napa handle, a persistent grayscale `NativeArray<byte>`, and a fixed 64-entry result buffer. |
 | `TagDetection` | Managed value type; safe to keep after the frame. |
-| `AprilTagDetector` | `IDisposable`. Disposes all added families, clears, then destroys. |
+| `AprilTagDetector` | `IDisposable`. Destroys the detector, then disposes the families it owns (destroying clears them, which reads their tables). |
 | `AprilTagFamily` | `IDisposable` with a `Disposed` flag guard (safe for double-dispose). |
 
 :::caution

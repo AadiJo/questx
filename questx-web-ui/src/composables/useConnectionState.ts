@@ -68,9 +68,10 @@ export function useConnectionState() {
       
       connectionStatus.value = consecutiveFailures.value === 1 ? 'disconnected' : 'reconnecting'
       
-      // Calculate exponential backoff (uses existing consecutiveFailures)
+      // Calculate exponential backoff (uses existing consecutiveFailures). A failed manual
+      // retry before any automatic failure still waits the minimum delay.
       reconnectDelay.value = Math.min(
-        MIN_DELAY * Math.pow(BACKOFF_MULTIPLIER, consecutiveFailures.value - 1),
+        MIN_DELAY * Math.pow(BACKOFF_MULTIPLIER, Math.max(0, consecutiveFailures.value - 1)),
         MAX_DELAY
       )
       

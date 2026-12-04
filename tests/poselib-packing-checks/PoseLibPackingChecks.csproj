@@ -16,6 +16,7 @@
     <Compile Include="$(QuestXSource)/AprilTag/PoseCovariance.cs" Link="Production/PoseCovariance.cs" />
     <Compile Include="$(QuestXSource)/Native/PoseLib/PoseLibSolver.cs" Link="Production/PoseLibSolver.cs" />
     <Compile Include="$(QuestXSource)/Camera/CameraIntrinsics.cs" Link="Production/CameraIntrinsics.cs" />
+    <Compile Include="$(QuestXSource)/Camera/ImageIntrinsics.cs" Link="Production/ImageIntrinsics.cs" />
     <Compile Include="$(QuestXSource)/Native/PoseLib/PoseLibResult.cs" Link="Production/PoseLibResult.cs" />
     <Compile Include="$(QuestXSource)/Native/AprilTag/TagDetection.cs" Link="Production/TagDetection.cs" />
     <Compile Include="$(QuestXSource)/Core/QuestXConstants.cs" Link="Production/QuestXConstants.cs" />

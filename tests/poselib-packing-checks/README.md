@@ -21,6 +21,8 @@ Checks cover:
 - Exact native buffer lengths, point count, camera model, RANSAC threshold, and refreshed
   intrinsics; empty input skips native. Unknown IDs reject the solve before native can
   read incomplete correspondences (the manager normally filters these out).
+- Sensor-to-image intrinsics: same-aspect scaling, row and column crops, and rejection of
+  non-positive or non-finite calibration. No solve runs before intrinsics are set.
 - Real projected corners through the production quality/covariance/result path, including
   complete-tag rejection and all-rejected output.
 - Warm cached corners allocate zero bytes when copied into an existing packed buffer.

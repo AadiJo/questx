@@ -1,9 +1,9 @@
 namespace QuestX.Camera
 {
     /// <summary>
-    /// Pinhole intrinsics for one camera resolution, in pixels. The app builds these from Meta's
-    /// <c>PassthroughCameraAccess.CameraIntrinsics</c> (see <c>MetaCameraIntrinsics</c>); desktop
-    /// checks and replays construct them directly.
+    /// Pinhole intrinsics for one image size, in pixels. The cameras report calibration for the
+    /// full sensor; <see cref="ImageIntrinsics.TryFromSensor"/> converts it to the captured image
+    /// the solver and covariance code work in. Desktop checks and replays construct these directly.
     /// </summary>
     public readonly struct CameraIntrinsics
     {

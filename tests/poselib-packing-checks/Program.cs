@@ -19,7 +19,8 @@ var layout = new AprilTagFieldLayout(tagSize)
     },
 };
 var intrinsics = new CameraIntrinsics(880, 890, 640, 630, 1280, 1280);
-var solver = new PoseLibSolver(layout, intrinsics);
+var solver = new PoseLibSolver(layout);
+solver.RefreshIntrinsics(intrinsics);
 TagDetection Detection(int id, double start) => new(id, 0, 50, default,
     new Point2D(start, start + 1), new Point2D(start + 2, start + 3),
     new Point2D(start + 4, start + 5), new Point2D(start + 6, start + 7));
@@ -115,5 +116,8 @@ solver.PoseLibSolve(detections);
 Check(PoseLibNatives.CameraParams.SequenceEqual(new double[] { 900, 910, 320, 310 })
     && PoseLibNatives.Width == 640 && PoseLibNatives.Height == 640, "refresh still uses new intrinsics/resolution");
 
+Check(new PoseLibSolver(layout).PoseLibSolve(detections) == null, "no solve before intrinsics are set");
+
+assertions += IntrinsicsChecks.Run();
 assertions += LayoutChecks.Run();
 Console.WriteLine($"PoseLib packing checks: {assertions} assertions passed.");
