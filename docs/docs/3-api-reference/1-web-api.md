@@ -109,7 +109,7 @@ curl -X POST http://<quest-ip>:5801/api/config \
   -d '{"teamNumber": 1234, "enablePassthroughStream": true}'
 ```
 
-The server checks every field before it saves any of them, so a request is all-or-nothing. An invalid value returns 400 with a message naming the problem, and nothing is saved. Checked values are the team number, a non-empty `debugIpOverride` (it must be an IPv4 address), the camera orientation, the preview scale, `robotToQuest`, and inside `aprilTagDetectorMode` the mode, the camera mode, the tag count, the field layout and the detector. An empty `debugIpOverride` is ignored. Success returns `{ "success": true, "message": "Configuration updated" }`.
+The server checks every field before it saves any of them. An invalid value returns 400 with a message naming the problem, and nothing is saved. Checked values are the team number, a non-empty `debugIpOverride` (it must be an IPv4 address), the camera orientation, the preview scale, `robotToQuest`, and inside `aprilTagDetectorMode` the mode, the camera mode, the tag count, the field layout and the detector. An empty `debugIpOverride` is ignored. Success returns `{ "success": true, "message": "Configuration updated" }`.
 
 ### `POST /api/reset-config`
 
