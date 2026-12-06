@@ -3,6 +3,7 @@
 // robot center on the floor, +X forward.
 
 import * as THREE from 'three'
+import { disposeTree } from './dispose'
 
 export const BUMPER_HEIGHT = 0.13
 const BUMPER_THICKNESS = 0.085
@@ -44,15 +45,7 @@ function numberTexture(text: string, aspect: number): THREE.CanvasTexture {
 function disposeChildren(group: THREE.Group) {
   for (const child of [...group.children]) {
     group.remove(child)
-    child.traverse(object => {
-      const mesh = object as THREE.Mesh
-      mesh.geometry?.dispose()
-      const materials = Array.isArray(mesh.material) ? mesh.material : mesh.material ? [mesh.material] : []
-      for (const material of materials) {
-        ;(material as THREE.MeshBasicMaterial).map?.dispose()
-        material.dispose()
-      }
-    })
+    disposeTree(child)
   }
 }
 

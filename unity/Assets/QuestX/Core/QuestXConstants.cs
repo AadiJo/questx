@@ -363,11 +363,15 @@ namespace QuestX.Core
             public const double TAG_SIZE_METERS = 0.1651;
 
             /// <summary>
-            /// Maximum accepted age of the hardware exposure timestamp. This prevents a
-            /// wall-clock adjustment or invalid SDK timestamp from placing a measurement
-            /// outside the robot estimator's practical history window.
+            /// Accepted age range of a frame's hardware exposure timestamp. Frames outside it
+            /// are dropped, so a wall-clock step or a bad SDK timestamp cannot place a
+            /// measurement outside the robot estimator's history window. The negative bound
+            /// allows for clock jitter.
             /// </summary>
-            public const double MAX_CAMERA_EXPOSURE_AGE_SECONDS = 5.0;
+            public const double MIN_CAMERA_EXPOSURE_AGE_SECONDS = -0.01;
+
+            /// <inheritdoc cref="MIN_CAMERA_EXPOSURE_AGE_SECONDS"/>
+            public const double MAX_CAMERA_EXPOSURE_AGE_SECONDS = 0.5;
 
             /// <summary>
             /// Smallest black-square side, in pixels, that the Napa detector guarantees to find.
@@ -443,11 +447,10 @@ namespace QuestX.Core
             public const int MAX_LOW_QUAL_FRAMERATE = 30;
 
             /// <summary>
-            /// Framerate options exposed to the UI dropdown. Used by both
-            /// <c>PassthroughFrameSource</c> and the AprilTag detector since they share the
-            /// same Meta SDK camera; FPS is enforced via coroutine timing, not at the SDK
-            /// level, so any value is technically callable but these are the values we
-            /// actively support.
+            /// Framerate options exposed to the UI dropdown, shared by
+            /// <c>PassthroughFrameSource</c> and the AprilTag detector. Detection paces frames
+            /// by exposure time; the native camera path also runs the sensor at the next
+            /// supported rate (15, 30 or 60 Hz) at or above the choice.
             /// </summary>
             public static readonly int[] SUPPORTED_FPS = { 1, 5, 15, 24, 30, 48, 60 };
         }

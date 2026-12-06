@@ -202,18 +202,6 @@ namespace QuestX.Config
                 QuestXConstants.AprilTag.DEFAULT_FIELD_LAYOUT_FILE;
 
             /// <summary>
-            /// Legacy Quest-side fusion preset retained so stored configuration remains
-            /// downgrade-compatible. New robot-side fusion ignores this value.
-            /// </summary>
-            public int AprilTagConfidencePreset { get; set; } = 1;
-
-            /// <summary>
-            /// Legacy Quest-side fusion noise scale retained for downgrade compatibility.
-            /// New robot-side fusion ignores this value.
-            /// </summary>
-            public double AprilTagNoiseScale { get; set; } = 1.0;
-
-            /// <summary>
             /// Tag detector backend, a <see cref="TagDetectorBackend"/> value. Rows written
             /// before this column existed read as 0, which is <c>NAPA</c>.
             /// </summary>

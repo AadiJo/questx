@@ -1,6 +1,6 @@
 /*
 * QUESTX
-  https://github.com/QuestX
+  https://github.com/AadiJo/questx
 * Copyright (C) 2026 QuestX
 *
 * This program is free software: you can redistribute it and/or modify

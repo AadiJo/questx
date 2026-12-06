@@ -67,10 +67,6 @@ class ConfigApi extends QuestXApi {
   async restartApp(): Promise<SimpleResponse> {
     return this.request('/api/restart', { method: 'POST' })
   }
-  
-  async resetPose(): Promise<SimpleResponse> {
-    return this.request('/api/reset-pose', { method: 'POST' })
-  }
 
   async getAprilTagFieldLayouts(): Promise<AprilTagFieldLayoutEntry[]> {
     return this.request<AprilTagFieldLayoutEntry[]>('/api/apriltag-field-layouts')

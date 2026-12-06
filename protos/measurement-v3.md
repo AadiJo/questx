@@ -128,8 +128,7 @@ for the ambiguity, VIO-frame, and encoder checks. Add `--export-fixtures` to
 regenerate the fixtures in `questx-lib/src/test/resources/measurement-v3/` from
 the production C# encoder:
 
-- `apriltag.txt`: synthetic values in every field. `MeasurementWireFixtures.Export`
-  in the Unity editor writes the same values.
+- `apriltag.txt`: synthetic values in every field.
 - `apriltag-single-tag.txt` and `apriltag-two-tags.txt`: realistic frames for
   robot-side decoder tests. They show REBUILT tags 26 and 25 + 26 (coplanar on the
   blue hub face) seen from headset height, with ambiguity, fit error, and

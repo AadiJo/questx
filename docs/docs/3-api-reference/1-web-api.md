@@ -89,7 +89,7 @@ Default values:
 | `robotToQuest` | Headset center-eye pose in the robot frame: meters and degrees, WPILib axes. Translations are limited to ±2 m, angles to ±180°. |
 | `streamMode` | Passthrough stream resolution, frame rate, and JPEG quality (1–100). |
 | `enableAprilTagDetector` | Run the AprilTag detector. |
-| `aprilTagDetectorMode.mode` | Detection mode. Always send 0 (traditional), the only implemented mode. The server does not check this value. |
+| `aprilTagDetectorMode.mode` | Detection mode. Always send 0 (traditional), the only implemented mode. Any other value returns 400. |
 | `aprilTagDetectorMode.width`, `height`, `framerate` | Detector camera mode. Must be one of `GET /api/apriltag-video-modes`. |
 | `aprilTagDetectorMode.ignoredIds` | Tag IDs dropped before solving. |
 | `aprilTagDetectorMode.maxDistance` | Maximum tag distance in meters. |
@@ -109,7 +109,7 @@ curl -X POST http://<quest-ip>:5801/api/config \
   -d '{"teamNumber": 1234, "enablePassthroughStream": true}'
 ```
 
-The server checks and saves fields one at a time, so a request is not all-or-nothing. An invalid value returns 400 with a message naming the problem, for example an unsupported camera orientation or preview scale, an out-of-range `robotToQuest`, an unsupported detector camera mode or tag count, or an unknown field layout. Fields the server handled before the invalid one stay saved. Inside `aprilTagDetectorMode`, an unknown `fieldLayoutFile` or an out-of-range `detector` returns 400 after the rest of the detector mode is saved. After a 400, read the configuration back with `GET /api/config`. Success returns `{ "success": true, "message": "Configuration updated" }`.
+The server checks every field before it saves any of them. An invalid value returns 400 with a message naming the problem, and nothing is saved. Checked values are the team number, a non-empty `debugIpOverride` (it must be an IPv4 address), the camera orientation, the preview scale, `robotToQuest`, and inside `aprilTagDetectorMode` the mode, the camera mode, the tag count, the field layout and the detector. An empty `debugIpOverride` is ignored. Success returns `{ "success": true, "message": "Configuration updated" }`.
 
 ### `POST /api/reset-config`
 
