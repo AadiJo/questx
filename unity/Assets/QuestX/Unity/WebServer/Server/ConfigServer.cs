@@ -548,7 +548,7 @@ namespace QuestX.WebServer.Server
                 {
                     await configManager.SetTeamNumberAsync(request.TeamNumber.Value);
                 }
-                if (request.debugIpOverride != null)
+                if (!string.IsNullOrEmpty(request.debugIpOverride))
                 {
                     await configManager.SetDebugIpOverrideAsync(request.debugIpOverride);
                 }
