@@ -15,6 +15,7 @@ namespace QuestX.Network
         public const int VioLength = 14;
         public const int AprilTagHeaderLength = 23;
         public const int VioQualityLength = 25;
+        public const int VioMotionLength = 8;
 
         /// <summary>
         /// v3 AprilTag arrays repeat the v2 fields at indices 0-22, then add ambiguity (23),
@@ -328,6 +329,29 @@ namespace QuestX.Network
             target[22] = d.DriftStdDev.Y;
             target[23] = d.DriftStdDev.Z;
             target[24] = d.ResidualRms;
+        }
+
+        /// <summary>
+        /// /v2/vioMotion: [0-1] sequence words, [2-3] capture micros words, [4] app time s, [5] frames measured,
+        /// [6] peak head acceleration m/s^2, [7] peak head angular speed rad/s.
+        /// The peaks cover the last two report intervals; they are meaningful only when frames is above 0.
+        /// </summary>
+        public static void WriteVioMotion(
+            double[] target,
+            ulong sequence,
+            long captureMicros,
+            double appTimestamp,
+            HeadMotionSample motion
+        )
+        {
+            target[0] = (uint)sequence;
+            target[1] = (uint)(sequence >> 32);
+            target[2] = (uint)captureMicros;
+            target[3] = (uint)((ulong)captureMicros >> 32);
+            target[4] = appTimestamp;
+            target[5] = motion.Frames;
+            target[6] = motion.PeakAccelerationMetersPerSecSq;
+            target[7] = motion.PeakAngularSpeedRadPerSec;
         }
     }
 }

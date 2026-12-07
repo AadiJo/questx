@@ -222,6 +222,16 @@ namespace QuestX.Core
         private VioQualityMonitor vioQualityMonitor;
 
         /// <summary>
+        /// Peak head acceleration and angular speed published on /v2/vioMotion
+        /// </summary>
+        private readonly HeadMotionPeaks headMotion = new HeadMotionPeaks();
+
+        /// <summary>
+        /// Unity frame whose head motion was last recorded, so repeated MainUpdate calls add it once
+        /// </summary>
+        private int headMotionFrame = -1;
+
+        /// <summary>
         /// Reference to the command processor component
         /// </summary>
         private ICommandProcessor commandProcessor;
@@ -446,6 +456,7 @@ namespace QuestX.Core
                 vioFrame.PublishedTracking,
                 robotPose
             );
+            UpdateHeadMotion();
             sceneProvider?.UpdateVio(
                 timeStamp,
                 pose,
@@ -467,6 +478,7 @@ namespace QuestX.Core
         /// measures how far static surfaces appear to have moved in the VIO frame since a keyframe (that apparent
         /// motion is VIO error), and publishes it with head tracking state on /v2/vioQuality.
         /// Kept off MainUpdate so raycasts never delay the VIO pose publisher.
+        /// The same tick publishes the head motion peaks gathered by MainUpdate on /v2/vioMotion.
         /// </summary>
         private void VioQualityUpdate()
         {
@@ -476,6 +488,7 @@ namespace QuestX.Core
             double appTime = Time.timeAsDouble;
             var quality = vioQualityMonitor.Sample(appTime, vioFrame);
             networkTableConnection.PublishVioQuality(capture, appTime, quality);
+            networkTableConnection.PublishVioMotion(capture, appTime, headMotion.Take());
         }
 
         /// <summary>
@@ -714,6 +727,28 @@ namespace QuestX.Core
             );
             vioFrame.Sample(localPose, currentlyTracking, timeStamp);
             pose = vioFrame.PublishedPose;
+        }
+
+        /// <summary>
+        /// Records the runtime's head velocity for this Unity frame in <see cref="headMotion"/>.
+        /// MainUpdate can run several times in one frame and the runtime's velocity changes once
+        /// per frame, so later calls in the frame are skipped. Velocities stay in the local
+        /// tracking frame; while the headset is not tracking or a recenter moves that frame, the
+        /// sequence is broken instead of differenced.
+        /// </summary>
+        private void UpdateHeadMotion()
+        {
+            if (frameCount == headMotionFrame)
+                return;
+            headMotionFrame = frameCount;
+            if (!vioFrame.PublishedTracking)
+            {
+                headMotion.Break();
+                return;
+            }
+            var v = OVRPlugin.GetNodeVelocity(OVRPlugin.Node.Head, OVRPlugin.Step.Render);
+            var w = OVRPlugin.GetNodeAngularVelocity(OVRPlugin.Node.Head, OVRPlugin.Step.Render);
+            headMotion.Add(timeStamp, new Vec3d(v.x, v.y, v.z), new Vec3d(w.x, w.y, w.z));
         }
 
         /// <summary>
