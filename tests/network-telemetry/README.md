@@ -32,6 +32,10 @@ CI runs this in the `measurement-roundtrip` job of `.github/workflows/localizati
   never a mix, including when a v4 write fails. Main-thread writes must not wait on the worker's
   publication lock, and concurrent workers must keep their batches and sequence order intact.
 
+- **`/QuestX/v2/vioMotion`.** Asserted directly instead of through a stored trace: its topic, capture
+  timestamp, layout, and a sequence counted separately from `/QuestX/v2/vioQuality`, which must keep
+  25 values.
+
 These checks do not run Unity scheduling, IL2CPP, or native NTCore, and they say nothing about
 timing on a headset.
 

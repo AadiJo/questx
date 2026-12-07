@@ -217,6 +217,7 @@ AmbiguityRegressionChecks.Run(Check);
 VioFrameChecks.Run(Check);
 WireChecks.Run(Check);
 VioQualityChecks.Run(Check);
+HeadMotionChecks.Run(Check);
 OrientationChecks.Run(Check);
 SceneChecks.Run(Check);
 CovarianceChecks.Run(Check);

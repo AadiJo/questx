@@ -189,9 +189,29 @@ internal static class Program
         foreach (var pair in hashes) Check(expected[pair.Key] == pair.Value, "complete write trace changed: " + pair.Key);
         if (args.Length == 2 && args[0] == "--trace")
             File.WriteAllText(args[1], JsonSerializer.Serialize(traces, Json) + "\n");
+        VioMotionChecks();
         ConcurrencyChecks();
         Console.WriteLine($"PASS: {assertions} assertions; {traces.Count} before/after traces ({traces.Sum(p => p.Value.Length)} writes/flushes); gated worker/main/diagnostics and concurrent publishers.");
         return 0;
+    }
+
+    // Asserted directly rather than added to Baseline.json, which records pre-refactor behavior.
+    static void VioMotionChecks()
+    {
+        var (c, nt) = Create();
+        string Bits(params double[] values) => string.Join(",", values.Select(d => BitConverter.DoubleToInt64Bits(d).ToString("X16")));
+        var motion = new HeadMotionSample { Frames = 16, PeakAccelerationMetersPerSecSq = 12.5, PeakAngularSpeedRadPerSec = 3.25 };
+        c.PublishVioMotion(1_240_000, 1.24, motion);
+        c.PublishVioQuality(1_240_000, 1.24, default(VioQualitySample));
+        c.PublishVioMotion((1L << 33) + 5, 2.5, default(HeadMotionSample));
+        var writes = nt.Writes.ToArray();
+        Check(writes.Length == 3 && writes.All(w => w.Accepted), "vioMotion: one write per report and no flush");
+        Check(writes[0] == new Write(QuestXConstants.Topics.VIO_MOTION_V2, 1_240_000, Bits(0, 0, 1_240_000, 0, 1.24, 16, 12.5, 3.25), true),
+            "vioMotion: topic, capture timestamp, and layout");
+        Check(writes[2] == new Write(QuestXConstants.Topics.VIO_MOTION_V2, (1L << 33) + 5, Bits(1, 0, 5, 2, 2.5, 0, 0, 0), true),
+            "vioMotion: own sequence and a capture time wider than 32 bits");
+        Check(writes[1].Path == QuestXConstants.Topics.VIO_QUALITY_V2 && writes[1].Value.Split(',').Length == 25
+            && writes[1].Value.StartsWith(Bits(0, 0)), "vioMotion: vioQuality keeps its 25 values and its own sequence");
     }
 
     static Write[] SnapshotWrites(NtInstance nt) => nt.Writes.Where(w =>

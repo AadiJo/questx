@@ -90,6 +90,11 @@ namespace QuestX.Core
             /// VIO quality from environment depth (separate topic so /v2/vio decoders keep their fixed length)
             /// </summary>
             public const string VIO_QUALITY_V2 = NT_BASE_PATH + "/v2/vioQuality";
+
+            /// <summary>
+            /// Peak head acceleration and angular speed (separate topic so /v2/vioQuality readers keep their fixed length)
+            /// </summary>
+            public const string VIO_MOTION_V2 = NT_BASE_PATH + "/v2/vioMotion";
             public const string APRIL_TAG_DATA_V2 = NT_BASE_PATH + "/v2/apriltag";
 
             /// <summary>

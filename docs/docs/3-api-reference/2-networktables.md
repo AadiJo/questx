@@ -21,6 +21,7 @@ Use these for fusion. Each value's NetworkTables timestamp is the capture time o
 | `/QuestX/v3/apriltag` | `double[]`, 26 + 2N | Per accepted solve | v4 without the covariance blocks. |
 | `/QuestX/v2/apriltag` | `double[]`, 23 + N | Per accepted solve | v3 without ambiguity, reprojection error, latency, and per-tag ambiguity. |
 | `/QuestX/v2/vioQuality` | `double[25]` | 15 Hz | VIO drift measured against environment depth, plus head tracking state. |
+| `/QuestX/v2/vioMotion` | `double[8]` | 15 Hz | Peak head acceleration and angular speed over the last two report intervals. |
 | `/QuestX/vioData` | protobuf `ProtobufQuestXVioData` | 120 Hz | Same sample as `/QuestX/v2/vio`. |
 | `/QuestX/aprilTagData` | protobuf `ProtobufQuestXAprilTagData` | Per accepted solve | Same measurement as `/QuestX/v2/apriltag`. |
 
@@ -96,6 +97,23 @@ Each tick the app casts a 16 × 10 fan of environment-depth rays from the headse
 Check the status before using the drift. For any status other than 0, indices 18–24 are all zero, so a zero drift with a zero standard deviation means the app made no estimate.
 
 Consecutive reports share a keyframe, so they are not independent. The estimator is checked with synthetic data in `tests/vio-quality`; it has not been measured against ground truth on a headset.
+
+### `/QuestX/v2/vioMotion`
+
+A hit or a hard launch can degrade VIO before the depth check sees it. Once per Unity frame the app reads the runtime's head linear and angular velocity. The runtime reports no acceleration under OpenXR, so acceleration is the size of the velocity change since the previous frame divided by the frame time. Frames less than 4 ms apart are skipped. No difference is taken across a frame where the headset is not tracking or a recenter is settling, because a recenter rotates the frame the velocities are expressed in.
+
+This is a separate topic because robot readers check that `/QuestX/v2/vioQuality` has exactly 25 values. Both are published on the same tick.
+
+| Index | Value |
+| --- | --- |
+| 0–4 | Shared header (own sequence). Capture time is when the report was built, at the end of its window. |
+| 5 | Frames measured: velocity differences in the window. 0 means indices 6–7 were not measured (not tracking, or no new frame). |
+| 6 | Peak head acceleration, m/s². This is the headset's own acceleration, which includes robot rotation acting at the mount's offset from the robot center. |
+| 7 | Peak head angular speed, rad/s. |
+
+The window is the last two report intervals, about 0.13 s, so a robot that reads only the latest value still sees a spike after missing one report. At a 120 Hz frame rate, index 5 reads about 16.
+
+Treat high values as a reason to trust VIO displacement less around the report, for example by scaling the VIO noise with `1 + (acceleration / limit)²`. Neither the values nor a limit have been measured on a headset. Log the topic with the robot standing still to find the noise floor before choosing a limit.
 
 ## Status and command topics
 

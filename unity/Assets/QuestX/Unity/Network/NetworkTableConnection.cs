@@ -91,6 +91,15 @@ namespace QuestX.Network
         );
 
         /// <summary>
+        /// Publishes peak head acceleration and angular speed over the last two report intervals to /v2/vioMotion.
+        /// </summary>
+        void PublishVioMotion(
+            long captureTimestampMicros,
+            double appTimestamp,
+            HeadMotionSample motion
+        );
+
+        /// <summary>
         /// Gets the number of VIO measurements successfully handed to NTCore.
         /// </summary>
         ulong VioPublishCount { get; }
@@ -210,6 +219,9 @@ namespace QuestX.Network
         private readonly DoubleArrayPublisher vioQualityPublisher;
         private readonly double[] vioQualityV2 = new double[MeasurementWireFormat.VioQualityLength];
         private ulong nextVioQualitySequenceId;
+        private readonly DoubleArrayPublisher vioMotionPublisher;
+        private readonly double[] vioMotionV2 = new double[MeasurementWireFormat.VioMotionLength];
+        private ulong nextVioMotionSequenceId;
         private double[] aprilTagV2 = new double[MeasurementWireFormat.AprilTagHeaderLength];
         private double[] aprilTagV3 = new double[MeasurementWireFormat.AprilTagV3HeaderLength];
         private double[] aprilTagV4 = new double[MeasurementWireFormat.AprilTagV4HeaderLength];
@@ -316,6 +328,10 @@ namespace QuestX.Network
             );
             vioQualityPublisher = ntInstance.GetDoubleArrayPublisher(
                 QuestXConstants.Topics.VIO_QUALITY_V2,
+                QuestXConstants.Network.NtPublisherSettings
+            );
+            vioMotionPublisher = ntInstance.GetDoubleArrayPublisher(
+                QuestXConstants.Topics.VIO_MOTION_V2,
                 QuestXConstants.Network.NtPublisherSettings
             );
             limelightTelemetry = new LimelightTelemetry(ntInstance);
@@ -673,6 +689,23 @@ namespace QuestX.Network
                 quality
             );
             vioQualityPublisher.Set(vioQualityV2, captureTimestampMicros);
+        }
+
+        /// <inheritdoc />
+        public void PublishVioMotion(
+            long captureTimestampMicros,
+            double appTimestamp,
+            HeadMotionSample motion
+        )
+        {
+            MeasurementWireFormat.WriteVioMotion(
+                vioMotionV2,
+                nextVioMotionSequenceId++,
+                captureTimestampMicros,
+                appTimestamp,
+                motion
+            );
+            vioMotionPublisher.Set(vioMotionV2, captureTimestampMicros);
         }
 
         /// <inheritdoc />
