@@ -49,7 +49,7 @@ namespace QuestX.Commands
         /// <param name="vrCamera">Reference to the VR camera transform</param>
         /// <param name="vrCameraRoot">Reference to the VR camera root transform</param>
         /// <param name="resetTransform">Reference to the reset position transform</param>
-        /// <param name="configManager">Configuration manager for subscribing to setting changes</param>
+        /// <param name="settings">Settings, for the allowed pose reset age</param>
         public CommandProcessor(
             INetworkTableConnection networkTableConnection,
             VioReferenceFrame vioFrame,
@@ -57,14 +57,13 @@ namespace QuestX.Commands
             Transform vrCamera,
             Transform vrCameraRoot,
             Transform resetTransform,
-            IConfigManager configManager
+            SettingsStore settings
         )
         {
             // Store network connection for command processing
             this.networkTableConnection = networkTableConnection;
 
-            // Subscribe to config change events
-            configManager.OnAllowedPoseResetTimeoutMsChanged += OnAllowedPoseResetTimeoutMsChanged;
+            settings.Changed += (_, now) => cachedPoseResetTtlMs = now.AllowedPoseResetTimeoutMs;
 
             // Create NetworkTables command context for sending responses to robot
             var commandContext = new NetworkTablesCommandContext(networkTableConnection);
@@ -79,13 +78,6 @@ namespace QuestX.Commands
                 resetTransform
             );
         }
-
-        #region Event Subscribers
-        private void OnAllowedPoseResetTimeoutMsChanged(int timeoutMs)
-        {
-            cachedPoseResetTtlMs = timeoutMs;
-        }
-        #endregion
 
         /// <summary>
         /// Processes incoming commands from the robot and executes them in order

@@ -196,16 +196,6 @@ namespace QuestX.WebServer
     }
 
     /// <summary>
-    /// Response for log retrieval
-    /// </summary>
-    [Serializable]
-    public class LogsResponse
-    {
-        public bool success;
-        public List<LogCollector.LogEntry> logs;
-    }
-
-    /// <summary>
     /// Response for system information
     /// </summary>
     [Serializable]

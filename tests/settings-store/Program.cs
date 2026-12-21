@@ -10,7 +10,7 @@ using QuestX.Config;
 using SQLite;
 using Rows = QuestX.Config.Config;
 
-static class Program
+static partial class Program
 {
     static int checks;
 
@@ -87,13 +87,11 @@ static class Program
     {
         root = Path.Combine(Path.GetTempPath(), "questx-settings-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
-        UnityEngine.Application.persistentDataPath = Path.Combine(root, "old-app");
-        Directory.CreateDirectory(UnityEngine.Application.persistentDataPath);
         try
         {
             await DefaultsAreAnEmptyDatabase();
-            await OldDatabasesLoadLikeTheOldGetters();
-            await SavedSettingsReadBackInTheOldApp();
+            await OldDatabasesLoadUnchanged();
+            await SavedRowsMatchTheOldApp();
             await UnusableStoredValuesLoadAsValidSettings();
             RulesRejectWhatTheAppCannotUse();
             await RejectedUpdatesSaveNothing();
@@ -103,6 +101,7 @@ static class Program
             await ChangedCarriesPreviousAndCurrent();
             await ChangedRunsOnTheLoadingContext();
             await ResetRestoresDefaults();
+            await ConfigApiChecks();
             Console.WriteLine($"PASS: {checks} checks");
             return 0;
         }
@@ -130,125 +129,90 @@ static class Program
         Check(true, "the custom fixture passes the rules");
     }
 
-    // Failure 1: a database written by the current app loads into different values than its
-    // getters return.
-    static async Task OldDatabasesLoadLikeTheOldGetters()
+    // Failure 1: a database written by the previous app loads into different values than its
+    // getters returned.
+    static async Task OldDatabasesLoadUnchanged()
     {
-        // Fresh install: the old app creates its default rows.
-        OldApp.Delete();
-        var old = await OldApp.OpenAsync();
-        var expected = await OldApp.ReadAsync(old);
-        await old.CloseAsync();
-        Check(await ReadFromDiskAsync(OldApp.DatabasePath) == expected, "fresh old database");
+        // Fresh install: the previous app created default rows.
+        string path = NewDatabasePath();
+        new OldRows().Write(path);
+        Check(await ReadFromDiskAsync(path) == Settings.Defaults, "default rows load as Defaults");
 
-        // Every setting changed through the old setters.
-        OldApp.Delete();
-        old = await OldApp.OpenAsync();
-        await old.SetDebugIpOverrideAsync("10.12.34.2");
-        await old.SetAllowedPoseResetTimeoutMsAsync(250);
-        await old.SetEnableAutoStartOnBootAsync(false);
-        await old.SetEnablePassthroughStreamAsync(true);
-        await old.SetPassthroughStreamModeAsync(new Rows.StreamMode(640, 480, 30, 60));
-        await old.SetEnableHighQualityStreamsAsync(true);
-        await old.SetCameraOrientationAsync(CameraOrientation.LEFT);
-        await old.SetPreviewScaleAsync(2);
-        await old.SetEnableAprilTagDetectorAsync(false);
-        await old.SetAprilTagDetectorModeAsnyc(
-            new Rows.AprilTagDetectorMode(
-                Rows.AprilTagDetectorMode.DetectionMode.TRADITIONAL,
-                1280,
-                960,
-                60,
-                new[] { 3, 7, 1 },
-                5.5,
-                2
-            )
+        // Every setting changed, with an IP override.
+        path = NewDatabasePath();
+        OldRows.Custom().Write(path);
+        Check(await ReadFromDiskAsync(path) == Custom, "customized rows load as the custom fixture");
+
+        // A team number in use: the previous app blanked the override.
+        var rows = OldRows.Custom();
+        rows.Network.TeamNumber = 1234;
+        rows.Network.DebugIpOverride = "";
+        path = NewDatabasePath();
+        rows.Write(path);
+        Check(
+            (await ReadFromDiskAsync(path)).Robot == new RobotTarget.Team(1234),
+            "a team number with no override loads as that team"
         );
-        await old.SetAprilTagFieldLayoutFileAsync("custom-field.json");
-        await old.SetAprilTagConfidencePresetAsync(2);
-        await old.SetAprilTagNoiseScaleAsync(1.5);
-        await old.SetAprilTagDetectorBackendAsync(Rows.TagDetectorBackend.APRILTAG);
-        await old.SetRobotToQuestAsync(new Rows.RobotToQuest(0.1, -0.2, 0.3, 5, -10, 90));
-        await old.SetEnableDebugLoggingAsync(true);
-        expected = await OldApp.ReadAsync(old);
-        await old.CloseAsync();
-        Check(expected == Custom, "the old setters produce the custom fixture");
-        Check(await ReadFromDiskAsync(OldApp.DatabasePath) == expected, "customized old database");
 
-        // Switching back from the IP override to a team number.
-        old = await OldApp.OpenAsync();
-        await old.SetTeamNumberAsync(1234);
-        expected = await OldApp.ReadAsync(old);
-        await old.CloseAsync();
-        var loaded = await ReadFromDiskAsync(OldApp.DatabasePath);
-        Check(loaded.Robot == new RobotTarget.Team(1234), "team number after an IP override");
-        Check(loaded == expected, "old database after switching to a team number");
+        // Tables from before the app wrote any row.
+        path = NewDatabasePath();
+        OldRows.CreateTables(path);
+        Check(await ReadFromDiskAsync(path) == Settings.Defaults, "empty tables load as Defaults");
     }
 
     // Failure 8: settings saved by the new store read back differently in a downgraded app.
-    static async Task SavedSettingsReadBackInTheOldApp()
+    static async Task SavedRowsMatchTheOldApp()
     {
-        OldApp.Delete();
-        var store = await LoadAsync(OldApp.DatabasePath);
+        string path = NewDatabasePath();
+        var store = await LoadAsync(path);
         await store.UpdateAsync(_ => Custom);
         await store.CloseAsync();
-        var old = await OldApp.OpenAsync();
-        Check(await OldApp.ReadAsync(old) == Custom, "old app reads the custom fixture");
-        Check(await old.GetTeamNumberAsync() == -1, "old app sees team -1 with an IP override");
-        await old.CloseAsync();
+        Check(OldRows.Read(path).Json == OldRows.Custom().Json, "saved rows are the previous app's rows");
 
-        store = await LoadAsync(OldApp.DatabasePath);
+        store = await LoadAsync(path);
         await store.UpdateAsync(s => s with { Robot = new RobotTarget.Team(5152) });
         await store.CloseAsync();
-        old = await OldApp.OpenAsync();
-        Check(await old.GetTeamNumberAsync() == 5152, "old app reads the team number");
-        Check(await old.GetDebugIpOverrideAsync() == "", "old app sees the IP override cleared");
-        var mode = await old.GetAprilTagDetectorModeAsync();
+        var network = OldRows.Read(path).Network;
         Check(
-            mode.Mode == Rows.AprilTagDetectorMode.DetectionMode.TRADITIONAL,
-            "old app reads the traditional detection mode"
+            network.TeamNumber == 5152 && network.DebugIpOverride == "",
+            "a team number is saved with the override blanked"
         );
-        await old.CloseAsync();
+
+        store = await LoadAsync(path);
+        await store.UpdateAsync(_ => Settings.Defaults);
+        await store.CloseAsync();
+        Check(OldRows.Read(path).Json == new OldRows().Json, "defaults save as the default rows");
     }
 
     // Failure 9: a stored value the app cannot run (from an old build, a bad upload, or the
     // unimplemented anchor mode) loads as-is and breaks startup or blocks every later update.
     static async Task UnusableStoredValuesLoadAsValidSettings()
     {
-        OldApp.Delete();
-        // Open once so the old app creates its tables, then store values it never wrote.
-        var old = await OldApp.OpenAsync();
-        await old.CloseAsync();
-        var db = new SQLiteConnection(OldApp.DatabasePath);
-        db.InsertOrReplace(new Rows.Network { ID = 1, TeamNumber = -1, DebugIpOverride = "" });
-        var camera = new Rows.Camera { ID = 1 };
-        camera.Orientation = 9;
-        camera.PreviewScale = 0;
-        db.InsertOrReplace(camera);
-        var tags = new Rows.AprilTag { ID = 1 };
-        tags.AprilTagDetectorMode = 1;
-        tags.AprilTagDetectorWidth = 0;
-        tags.AprilTagDetectorBackend = 7;
-        tags.AprilTagDetectorMinimumNumberOfTags = 9;
-        tags.AprilTagConfidencePreset = 12;
-        tags.AprilTagNoiseScale = 5;
-        tags.AprilTagFieldLayoutFile = "";
-        db.InsertOrReplace(tags);
-        db.InsertOrReplace(new Rows.RobotMount { ID = 1, RobotToQuestXMeters = 50 });
-        db.Close();
+        string path = NewDatabasePath();
+        var rows = new OldRows();
+        rows.Network.TeamNumber = -1;
+        rows.Network.DebugIpOverride = "";
+        rows.Camera.Orientation = 9;
+        rows.Camera.PreviewScale = 0;
+        rows.AprilTag.AprilTagDetectorMode = 1;
+        rows.AprilTag.AprilTagDetectorWidth = 0;
+        rows.AprilTag.AprilTagDetectorBackend = 7;
+        rows.AprilTag.AprilTagDetectorMinimumNumberOfTags = 9;
+        rows.AprilTag.AprilTagConfidencePreset = 12;
+        rows.AprilTag.AprilTagNoiseScale = 5;
+        rows.AprilTag.AprilTagFieldLayoutFile = "";
+        rows.RobotMount.RobotToQuestXMeters = 50;
+        rows.Write(path);
 
-        old = await OldApp.OpenAsync();
-        var oldView = await OldApp.ReadAsync(old);
-        await old.CloseAsync();
-
-        Settings loaded = await ReadFromDiskAsync(OldApp.DatabasePath);
+        Settings loaded = await ReadFromDiskAsync(path);
         loaded.Validate();
         Check(true, "unusable stored values load as valid settings");
         var defaults = Settings.Defaults;
         Check(loaded.Robot == defaults.Robot, "a team of -1 without an IP falls back to the default");
-        Check(loaded.Stream.Orientation == oldView.Stream.Orientation, "orientation falls back as before");
-        Check(loaded.Stream.PreviewScale == oldView.Stream.PreviewScale, "preview scale falls back as before");
-        Check(loaded.Detector.Backend == oldView.Detector.Backend, "backend falls back as before");
+        // The previous app's getters made these three fallbacks too.
+        Check(loaded.Stream.Orientation == CameraOrientation.NORMAL, "orientation falls back to normal");
+        Check(loaded.Stream.PreviewScale == defaults.Stream.PreviewScale, "preview scale falls back");
+        Check(loaded.Detector.Backend == Rows.TagDetectorBackend.NAPA, "backend falls back to Napa");
         Check(
             loaded.Detector.Mode.Width == defaults.Detector.Mode.Width
                 && loaded.Detector.Mode.Height == defaults.Detector.Mode.Height
@@ -271,12 +235,10 @@ static class Program
         Check(loaded.RobotToQuest.Equals(defaults.RobotToQuest), "an out-of-range mount falls back");
 
         // The anchor mode is never written back.
-        var store = await LoadAsync(OldApp.DatabasePath);
+        var store = await LoadAsync(path);
         await store.UpdateAsync(s => s with { DebugLogging = true });
         await store.CloseAsync();
-        db = new SQLiteConnection(OldApp.DatabasePath);
-        Check(db.Find<Rows.AprilTag>(1).AprilTagDetectorMode == 0, "saving writes the traditional mode");
-        db.Close();
+        Check(OldRows.Read(path).AprilTag.AprilTagDetectorMode == 0, "saving writes the traditional mode");
     }
 
     // Failure: a rule disagrees with what the web API or the old setters accepted.
@@ -513,16 +475,15 @@ static class Program
     // Failure 7: reset leaves a setting behind, such as the IP override.
     static async Task ResetRestoresDefaults()
     {
-        OldApp.Delete();
-        var store = await LoadAsync(OldApp.DatabasePath);
+        string path = NewDatabasePath();
+        var store = await LoadAsync(path);
         await store.UpdateAsync(_ => Custom);
         await store.UpdateAsync(_ => Settings.Defaults);
         Check(store.Current == Settings.Defaults, "reset returns Defaults");
         await store.CloseAsync();
-        var old = await OldApp.OpenAsync();
-        Check(await old.GetDebugIpOverrideAsync() == "", "reset clears the IP override on disk");
-        Check(await OldApp.ReadAsync(old) == Settings.Defaults, "the old app reads defaults after reset");
-        await old.CloseAsync();
+        var rows = OldRows.Read(path);
+        Check(rows.Network.DebugIpOverride == "" && rows.IgnoredIds.Length == 0, "reset clears the IP override and ignored tags on disk");
+        Check(rows.Json == new OldRows().Json, "reset saves the default rows");
     }
 
     /// <summary>Runs posted work on one dedicated thread, like Unity's main thread.</summary>

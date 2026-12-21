@@ -80,21 +80,6 @@ namespace QuestX.Native.NTCore
     public class BooleanSubscriber { public bool Get(bool fallback) => fallback; }
     public class PolledLogger { public (string filename, string message)[] PollForMessages() => Array.Empty<(string, string)>(); }
 }
-namespace QuestX.Config
-{
-    public interface IConfigManager
-    {
-        event Action<int> OnTeamNumberChanged;
-        event Action<string> OnDebugIpOverrideChanged;
-        event Action<bool> OnEnableDebugLoggingChanged;
-    }
-    public sealed class ConfigStub : IConfigManager
-    {
-        public event Action<int> OnTeamNumberChanged { add { } remove { } }
-        public event Action<string> OnDebugIpOverrideChanged { add { } remove { } }
-        public event Action<bool> OnEnableDebugLoggingChanged { add { } remove { } }
-    }
-}
 namespace QuestX.Network
 {
     public interface INtCameraSource { }

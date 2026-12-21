@@ -129,7 +129,7 @@ namespace QuestX.Config
         /// </summary>
         /// <remarks>
         /// NOTE: ignored IDs (blacklist) are stored in a separate table <c>AprilTagIgnoredId</c>.
-        /// See <see cref="ConfigManager"/> to read/write.
+        /// See <see cref="SettingsStore"/> to read/write.
         /// </remarks>
         public class AprilTag
         {
@@ -145,23 +145,10 @@ namespace QuestX.Config
             public bool EnableAprilTagDetector { get; set; } = true;
 
             /// <summary>
-            /// The mode to detect using.
+            /// The detection mode. Only 0 (traditional PnP) was ever implemented; 1 (anchor
+            /// enhanced) was reserved. Kept so a downgraded app reads a mode; always 0.
             /// </summary>
-            /// <remarks>
-            /// <list type="table">
-            /// <item>
-            /// <term><c>TRADITIONAL</c></term>
-            /// <description>Uses traditional PnP solving for tag detection.</description>
-            /// </item>
-            /// <item>
-            /// <term><c>ANCHOR_ENHANCED</c></term>
-            /// <description>Uses PnP solving combined with Meta Quest spatial anchors for enhanced performance.</description>
-            /// </item>
-            /// </list>
-            /// Default is <c>TRADITIONAL</c>.
-            /// </remarks>
-            public int AprilTagDetectorMode { get; set; } =
-                (int)Config.AprilTagDetectorMode.DetectionMode.TRADITIONAL;
+            public int AprilTagDetectorMode { get; set; } = 0;
 
             /// <summary>
             /// The width of the detection region in pixels. Default is 640.
@@ -422,84 +409,6 @@ namespace QuestX.Config
             public override string ToString() =>
                 $"({XMeters:F3}, {YMeters:F3}, {ZMeters:F3}) m, "
                 + $"roll {RollDegrees:F1}°, pitch {PitchDegrees:F1}°, yaw {YawDegrees:F1}°";
-        }
-
-        public readonly struct AprilTagDetectorMode
-        {
-            public DetectionMode Mode { get; }
-
-            public enum DetectionMode
-            {
-                /// <summary>
-                /// Uses traditional PnP solving for tag detection.
-                /// </summary>
-                TRADITIONAL = 0,
-
-                /// <summary>
-                /// Uses PnP solving combined with Meta Quest spatial anchors for enhanced performance.
-                /// </summary>
-                ANCHOR_ENHANCED = 1,
-            }
-
-            /// <summary>
-            /// The width of the detection region in pixels.
-            /// </summary>
-            public int Width { get; }
-
-            /// <summary>
-            /// The height of the detection region in pixels.
-            /// </summary>
-            public int Height { get; }
-
-            /// <summary>
-            /// The detection framerate in frames per second.
-            /// </summary>
-            public int Framerate { get; }
-
-            /// <summary>
-            /// Array of AprilTag IDs to ignore (blacklist). Empty array detects every tag.
-            /// FRC uses the first ~40 IDs of tag36h11; the UI clamps entries to [0, 50].
-            /// </summary>
-            public int[] IgnoredIds { get; }
-
-            /// <summary>
-            /// Maximum detection distance in meters.
-            /// </summary>
-            public double MaxDistance { get; }
-
-            /// <summary>
-            /// Minimum number of tags required to report a valid pose.
-            /// </summary>
-            public int MinimumNumberOfTags { get; }
-
-            /// <summary>
-            /// Creates a new AprilTag detector mode configuration.
-            /// </summary>
-            /// <param name="mode">The detection mode to use</param>
-            /// <param name="width">The width of the detection region in pixels.</param>
-            /// <param name="height">The height of the detection region in pixels.</param>
-            /// <param name="framerate">The detection framerate in frames per second.</param>
-            /// <param name="ignoredIds">Array of AprilTag IDs to ignore. Empty array detects every tag.</param>
-            /// <param name="maxDistance">Maximum detection distance in meters.</param>
-            /// <param name="minimumNumberOfTags">Minimum number of tags required to report a valid pose.</param>
-            public AprilTagDetectorMode(
-                DetectionMode mode,
-                int width,
-                int height,
-                int framerate,
-                int[] ignoredIds,
-                double maxDistance,
-                int minimumNumberOfTags
-            )
-            {
-                Mode = mode;
-                Width = width;
-                Height = height;
-                Framerate = framerate;
-                IgnoredIds = ignoredIds;
-                MaxDistance = maxDistance;
-                MinimumNumberOfTags = minimumNumberOfTags;
-            }
         }
     }
 }

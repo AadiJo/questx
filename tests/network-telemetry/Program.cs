@@ -32,7 +32,8 @@ internal static class Program
     }
     static (NetworkTableConnection Connection, NtInstance Nt) Create()
     {
-        var c = new NetworkTableConnection(new ConfigStub());
+        // The production store, never loaded, so it raises nothing and creates no file.
+        var c = new NetworkTableConnection(new SettingsStore(Path.Combine(Path.GetTempPath(), "questx-unused-config.db")));
         var nt = NtInstance.LastCreated;
         nt.Writes.Clear();
         QueuedLogger.Flush();

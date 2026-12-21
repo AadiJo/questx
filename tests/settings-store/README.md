@@ -2,7 +2,9 @@
 
 Run `dotnet run --project tests/settings-store/SettingsStoreChecks.csproj` from the repository root (.NET 8+).
 
-Builds the production `SettingsStore` and `Settings` through `tests/portable` and runs them against real SQLite files in a temp directory. It also compiles the app's previous `ConfigManager` (with a one-line `Application.persistentDataPath` stand-in), so both versions read and write the same file.
+Builds the production `SettingsStore`, `Settings` and `ConfigUpdate` through `tests/portable` and runs them against real SQLite files in a temp directory.
+
+The app's previous `ConfigManager` was checked against the same files before it was removed. `OldRows.cs` now pins the rows it wrote, so old databases and downgrades stay covered in both directions: literal rows must load as the expected settings, and saved settings must produce the same rows.
 
 The checks were written from this list of ways the store could fail:
 
@@ -17,5 +19,13 @@ The checks were written from this list of ways the store could fail:
 9. A stored value the app cannot run (preview scale 0, orientation 9, detection size 0, the unimplemented anchor mode, an out-of-range mount) loads as-is and breaks startup or blocks every later update.
 
 It also checks that each rule rejects what the web API or the old setters rejected, with the same message, and that `Changed` runs on the thread that loaded the store.
+
+`ConfigApiChecks.cs` runs `POST /api/config` the way `ConfigServer` does, minus HTTP: Newtonsoft parses a JSON body, then `UpdateAsync` applies `ConfigUpdate.Apply`. It covers these failures:
+
+- A field that `GET` reports is read back into a different setting by `POST`.
+- A value the server never saved gets a 200 (team 99999).
+- A 400 arrives after part of the request was saved (a stream mode with a bad preset).
+- The unimplemented anchor-enhanced mode is saved and stops the next startup.
+- The dashboard's "Clear override" sends an empty override, and the override stays.
 
 These checks do not run Unity, IL2CPP, or the Android SQLite build.

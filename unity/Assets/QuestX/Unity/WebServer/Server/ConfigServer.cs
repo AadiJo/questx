@@ -39,13 +39,13 @@ namespace QuestX.WebServer.Server
     }
 
     /// <summary>
-    /// HTTP server for configuration management using SQLite-based ConfigManager.
+    /// HTTP server for configuration management, backed by SettingsStore.
     /// </summary>
     public class ConfigServer
     {
         private EmbedIO.WebServer server;
         private CancellationTokenSource cancellationTokenSource;
-        private readonly IConfigManager configManager;
+        private readonly SettingsStore settings;
         private readonly int port;
         private readonly bool enableCorsDevMode;
         private readonly string staticPath;
@@ -84,7 +84,7 @@ namespace QuestX.WebServer.Server
         /// Initializes a new ConfigServer instance.
         /// Must be called from Unity main thread to cache Unity-specific information.
         /// </summary>
-        /// <param name="configManager">Configuration manager for reading/writing settings.</param>
+        /// <param name="settings">Settings, read and written by the config endpoints.</param>
         /// <param name="port">HTTP server port.</param>
         /// <param name="enableCorsDevMode">Enable CORS for development.</param>
         /// <param name="staticPath">Path to static web UI files.</param>
@@ -95,7 +95,7 @@ namespace QuestX.WebServer.Server
         /// <param name="cameraAccess">Meta SDK camera reference used for the AprilTag video-modes endpoint.</param>
         /// <param name="aprilTagOverlay">Thread-safe, latest detection snapshot for the camera overlay.</param>
         public ConfigServer(
-            IConfigManager configManager,
+            SettingsStore settings,
             int port,
             bool enableCorsDevMode,
             string staticPath,
@@ -108,7 +108,7 @@ namespace QuestX.WebServer.Server
             SceneProvider sceneProvider
         )
         {
-            this.configManager = configManager;
+            this.settings = settings;
             this.port = port;
             this.enableCorsDevMode = enableCorsDevMode;
             this.staticPath = staticPath;
@@ -457,59 +457,12 @@ namespace QuestX.WebServer.Server
             }
         }
 
-        private static RobotToQuestModel ToModel(RobotToQuest value) =>
-            new RobotToQuestModel
-            {
-                x = value.XMeters,
-                y = value.YMeters,
-                z = value.ZMeters,
-                roll = value.RollDegrees,
-                pitch = value.PitchDegrees,
-                yaw = value.YawDegrees,
-            };
-
         private async Task HandleGetConfig(IHttpContext context)
         {
-            var streamMode = await configManager.GetPassthroughStreamModeAsync();
-            var aprilTagDetectorMode = await configManager.GetAprilTagDetectorModeAsync();
-            var response = new ConfigResponse
-            {
-                success = true,
-                teamNumber = await configManager.GetTeamNumberAsync(),
-                debugIpOverride = await configManager.GetDebugIpOverrideAsync(),
-                allowedPoseResetTimeoutMs = await configManager.GetAllowedPoseResetTimeoutMsAsync(),
-                enableAutoStartOnBoot = await configManager.GetEnableAutoStartOnBootAsync(),
-                enablePassthroughStream = await configManager.GetEnablePassthroughStreamAsync(),
-                enableHighQualityStream = await configManager.GetEnableHighQualityStreamsAsync(),
-                cameraOrientation = (int)await configManager.GetCameraOrientationAsync(),
-                previewScale = await configManager.GetPreviewScaleAsync(),
-                robotToQuest = ToModel(await configManager.GetRobotToQuestAsync()),
-                streamMode = new StreamModeModel
-                {
-                    width = streamMode.Width,
-                    height = streamMode.Height,
-                    framerate = streamMode.Framerate,
-                    quality = streamMode.Quality,
-                },
-                enableAprilTagDetector = await configManager.GetEnableAprilTagDetectorAsync(),
-                aprilTagDetectorMode = new AprilTagDetectorModeModel
-                {
-                    mode = (int)aprilTagDetectorMode.Mode,
-                    width = aprilTagDetectorMode.Width,
-                    height = aprilTagDetectorMode.Height,
-                    framerate = aprilTagDetectorMode.Framerate,
-                    ignoredIds = aprilTagDetectorMode.IgnoredIds,
-                    maxDistance = aprilTagDetectorMode.MaxDistance,
-                    minimumNumberOfTags = aprilTagDetectorMode.MinimumNumberOfTags,
-                    fieldLayoutFile = await configManager.GetAprilTagFieldLayoutFileAsync(),
-                    confidencePreset = await configManager.GetAprilTagConfidencePresetAsync(),
-                    noiseScale = await configManager.GetAprilTagNoiseScaleAsync(),
-                    detector = (int)await configManager.GetAprilTagDetectorBackendAsync(),
-                },
-                enableDebugLogging = await configManager.GetEnableDebugLoggingAsync(),
-                timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
-            };
-            await SendJsonResponse(context, response);
+            await SendJsonResponse(
+                context,
+                ConfigUpdate.ToResponse(settings.Current, DateTimeOffset.UtcNow.ToUnixTimeSeconds())
+            );
         }
 
         private async Task HandlePostConfig(IHttpContext context)
@@ -528,289 +481,36 @@ namespace QuestX.WebServer.Server
             }
 
             // Single line per POST that captures every non-null field the web UI is
-            // asking us to change. This fires BEFORE persistence so callers can see what
-            // arrived even if a downstream Set*Async no-ops on an unchanged value, or if
-            // a later validation block returns 400 mid-handler. The per-key
-            // "Updated Key '...'" logs in ConfigManager still fire as a second line on
-            // actual writes; together they let you trace request -> persistence per
-            // submit.
+            // asking us to change. This fires BEFORE the update so callers can see what
+            // arrived even if nothing changes or the update is rejected. SettingsStore logs
+            // a second "Settings updated" line on actual writes; together they let you trace
+            // request -> persistence per submit.
             string clientIp = context.Request.RemoteEndPoint?.Address?.ToString() ?? "?";
             string summary = SummarizeConfigUpdateRequest(request);
             QueuedLogger.Log($"POST /api/config from {clientIp}: {summary}");
 
             try
             {
-                if (request.TeamNumber.HasValue)
-                {
-                    await configManager.SetTeamNumberAsync(request.TeamNumber.Value);
-                }
-                if (request.debugIpOverride != null)
-                {
-                    await configManager.SetDebugIpOverrideAsync(request.debugIpOverride);
-                }
-                if (request.AllowedPoseResetTimeoutMs.HasValue)
-                {
-                    await configManager.SetAllowedPoseResetTimeoutMsAsync(
-                        request.AllowedPoseResetTimeoutMs.Value
-                    );
-                }
-                if (request.EnableAutoStartOnBoot.HasValue)
-                {
-                    await configManager.SetEnableAutoStartOnBootAsync(
-                        request.EnableAutoStartOnBoot.Value
-                    );
-                }
-                if (request.EnablePassthroughStream.HasValue)
-                {
-                    await configManager.SetEnablePassthroughStreamAsync(
-                        request.EnablePassthroughStream.Value
-                    );
-                }
-                if (request.EnableHighQualityStream.HasValue)
-                {
-                    await configManager.SetEnableHighQualityStreamsAsync(
-                        request.EnableHighQualityStream.Value
-                    );
-                }
-                if (request.CameraOrientation.HasValue)
-                {
-                    if (!CameraOrientationMath.IsValid(request.CameraOrientation.Value))
-                    {
-                        context.Response.StatusCode = 400;
-                        await SendJsonResponse(
-                            context,
-                            new SimpleResponse
-                            {
-                                success = false,
-                                message =
-                                    $"Camera orientation {request.CameraOrientation.Value} is not supported. "
-                                    + "Use 0 (normal), 1 (upside-down), 2 (left), or 3 (right).",
-                            }
-                        );
-                        return;
-                    }
-                    await configManager.SetCameraOrientationAsync(
-                        (CameraOrientation)request.CameraOrientation.Value
-                    );
-                }
-                if (request.PreviewScale.HasValue)
-                {
-                    if (!ConfigManager.IsValidPreviewScale(request.PreviewScale.Value))
-                    {
-                        context.Response.StatusCode = 400;
-                        await SendJsonResponse(
-                            context,
-                            new SimpleResponse
-                            {
-                                success = false,
-                                message =
-                                    $"Preview scale {request.PreviewScale.Value} is not supported. "
-                                    + "Use 1 (full), 2 (half), 4 (quarter), or 8 (eighth).",
-                            }
-                        );
-                        return;
-                    }
-                    await configManager.SetPreviewScaleAsync(request.PreviewScale.Value);
-                }
-                if (request.RobotToQuest != null)
-                {
-                    var m = request.RobotToQuest;
-                    var robotToQuest = new RobotToQuest(m.x, m.y, m.z, m.roll, m.pitch, m.yaw);
-                    if (!robotToQuest.IsValid(out string reason))
-                    {
-                        context.Response.StatusCode = 400;
-                        await SendJsonResponse(
-                            context,
-                            new SimpleResponse { success = false, message = reason }
-                        );
-                        return;
-                    }
-                    await configManager.SetRobotToQuestAsync(robotToQuest);
-                }
-                if (request.StreamMode != null)
-                {
-                    await configManager.SetPassthroughStreamModeAsync(
-                        new StreamMode(
-                            request.StreamMode.width,
-                            request.StreamMode.height,
-                            request.StreamMode.framerate,
-                            request.StreamMode.quality
-                        )
-                    );
-                }
-                // Apply mode BEFORE enable when both are present in the same request.
-                // OnAprilTagDetectorModeChanged caches the resolution that
-                // OnEnableAprilTagDetectorChanged uses to reserve the camera; with the
-                // wrong order, enabling would reserve at a stale resolution and the next
-                // mode change would re-bounce the camera unnecessarily.
-                if (request.AprilTagDetectorMode != null)
-                {
-                    var atm = request.AprilTagDetectorMode;
-
-                    // Validate resolution / framerate against the camera's supported modes.
-                    // Reject 400 BEFORE persisting anything from this request so the API and
-                    // UI cannot get out of sync. The dropdown in the UI is driven from the
-                    // same source (/api/apriltag-video-modes) so this should only fire for
-                    // direct API callers / scripts.
-                    if (!IsValidAprilTagMode(atm.width, atm.height, atm.framerate))
-                    {
-                        context.Response.StatusCode = 400;
-                        await SendJsonResponse(
-                            context,
-                            new SimpleResponse
-                            {
-                                success = false,
-                                message =
-                                    $"Resolution {atm.width}x{atm.height} @ {atm.framerate}fps is not supported on this camera. "
-                                    + "Use GET /api/apriltag-video-modes to list valid combinations.",
-                            }
-                        );
-                        return;
-                    }
-
-                    // Validate minimumNumberOfTags against the dropdown's allowed range.
-                    bool validMinTags = false;
-                    foreach (var n in QuestXConstants.AprilTag.MINIMUM_TAGS_OPTIONS)
-                    {
-                        if (n == atm.minimumNumberOfTags)
-                        {
-                            validMinTags = true;
-                            break;
-                        }
-                    }
-                    if (!validMinTags)
-                    {
-                        context.Response.StatusCode = 400;
-                        await SendJsonResponse(
-                            context,
-                            new SimpleResponse
-                            {
-                                success = false,
-                                message =
-                                    $"minimumNumberOfTags={atm.minimumNumberOfTags} is not in the supported set "
-                                    + "[1, 2, 3, 4]. Use one of those values.",
-                            }
-                        );
-                        return;
-                    }
-
-                    await configManager.SetAprilTagDetectorModeAsnyc(
-                        new AprilTagDetectorMode(
-                            (AprilTagDetectorMode.DetectionMode)atm.mode,
-                            atm.width,
-                            atm.height,
-                            atm.framerate,
-                            atm.ignoredIds,
-                            atm.maxDistance,
-                            atm.minimumNumberOfTags
-                        )
-                    );
-
-                    // Field layout is restart-on-change. A value that doesn't exist is
-                    // rejected with a 400 and the rest of the AprilTagDetectorMode update
-                    // sticks (it was already persisted by SetAprilTagDetectorModeAsnyc above).
-                    if (!string.IsNullOrEmpty(atm.fieldLayoutFile))
-                    {
-                        if (!IsValidFieldLayoutChoice(atm.fieldLayoutFile))
-                        {
-                            context.Response.StatusCode = 400;
-                            await SendJsonResponse(
-                                context,
-                                new SimpleResponse
-                                {
-                                    success = false,
-                                    message =
-                                        $"Unknown field layout '{atm.fieldLayoutFile}'. "
-                                        + "Use GET /api/apriltag-field-layouts to list valid options.",
-                                }
-                            );
-                            return;
-                        }
-
-                        await configManager.SetAprilTagFieldLayoutFileAsync(atm.fieldLayoutFile);
-                    }
-
-                    // Preserve legacy Quest-fusion values for downgrade compatibility.
-                    // The current measurement-only pipeline does not consume them.
-                    if (atm.confidencePreset.HasValue)
-                    {
-                        int p = atm.confidencePreset.Value;
-                        if (p < 0 || p > 3)
-                        {
-                            context.Response.StatusCode = 400;
-                            await SendJsonResponse(
-                                context,
-                                new SimpleResponse
-                                {
-                                    success = false,
-                                    message =
-                                        $"confidencePreset={p} is out of range. "
-                                        + "Allowed: 0 (Permissive), 1 (Balanced), 2 (Strict), "
-                                        + "3 (Debug).",
-                                }
-                            );
-                            return;
-                        }
-                        await configManager.SetAprilTagConfidencePresetAsync(p);
-                    }
-
-                    if (atm.noiseScale.HasValue)
-                    {
-                        double n = atm.noiseScale.Value;
-                        if (double.IsNaN(n) || double.IsInfinity(n) || n < 0.5 || n > 2.0)
-                        {
-                            context.Response.StatusCode = 400;
-                            await SendJsonResponse(
-                                context,
-                                new SimpleResponse
-                                {
-                                    success = false,
-                                    message =
-                                        $"noiseScale={n} is out of range. Allowed: [0.5, 2.0].",
-                                }
-                            );
-                            return;
-                        }
-                        await configManager.SetAprilTagNoiseScaleAsync(n);
-                    }
-
-                    if (atm.detector.HasValue)
-                    {
-                        int d = atm.detector.Value;
-                        if (!Enum.IsDefined(typeof(TagDetectorBackend), d))
-                        {
-                            context.Response.StatusCode = 400;
-                            await SendJsonResponse(
-                                context,
-                                new SimpleResponse
-                                {
-                                    success = false,
-                                    message =
-                                        $"detector={d} is out of range. "
-                                        + "Allowed: 0 (Napa), 1 (AprilTag).",
-                                }
-                            );
-                            return;
-                        }
-                        await configManager.SetAprilTagDetectorBackendAsync((TagDetectorBackend)d);
-                    }
-                }
-                if (request.EnableAprilTagDetector.HasValue)
-                {
-                    await configManager.SetEnableAprilTagDetectorAsync(
-                        request.EnableAprilTagDetector.Value
-                    );
-                }
-                if (request.EnableDebugLogging.HasValue)
-                {
-                    await configManager.SetEnableDebugLoggingAsync(
-                        request.EnableDebugLogging.Value
-                    );
-                }
-
+                // All or nothing: a rejected field leaves every setting as it was.
+                await settings.UpdateAsync(current =>
+                    ConfigUpdate.Apply(
+                        request,
+                        current,
+                        IsValidAprilTagMode,
+                        IsValidFieldLayoutChoice
+                    )
+                );
                 await SendJsonResponse(
                     context,
                     new SimpleResponse { success = true, message = "Configuration updated" }
+                );
+            }
+            catch (SettingsRejected rejected)
+            {
+                context.Response.StatusCode = 400;
+                await SendJsonResponse(
+                    context,
+                    new SimpleResponse { success = false, message = rejected.Message }
                 );
             }
             catch (Exception ex)
@@ -830,7 +530,7 @@ namespace QuestX.WebServer.Server
             QueuedLogger.Log($"POST /api/reset-config from {clientIp}");
             try
             {
-                await configManager.ResetToDefaultsAsync();
+                await settings.UpdateAsync(_ => Settings.Defaults);
                 await SendJsonResponse(
                     context,
                     new SimpleResponse
@@ -1665,13 +1365,16 @@ namespace QuestX.WebServer.Server
             // If the currently-selected layout was just renamed, update the config so the
             // next restart loads the right one (and the dropdown shows the new name without
             // a stale "missing" reference).
-            string currentSelection = await configManager.GetAprilTagFieldLayoutFileAsync();
             bool reselected = false;
-            if (string.Equals(currentSelection, fileName, StringComparison.Ordinal))
+            await settings.UpdateAsync(s =>
             {
-                await configManager.SetAprilTagFieldLayoutFileAsync(newCanonical);
+                if (!string.Equals(s.Detector.FieldLayoutFile, fileName, StringComparison.Ordinal))
+                {
+                    return s;
+                }
                 reselected = true;
-            }
+                return s with { Detector = s.Detector with { FieldLayoutFile = newCanonical } };
+            });
 
             await SendJsonResponse(
                 context,
@@ -1741,13 +1444,16 @@ namespace QuestX.WebServer.Server
                 return;
             }
 
-            string currentSelection = await configManager.GetAprilTagFieldLayoutFileAsync();
             string fellBackTo = null;
-            if (string.Equals(currentSelection, fileName, StringComparison.Ordinal))
+            await settings.UpdateAsync(s =>
             {
+                if (!string.Equals(s.Detector.FieldLayoutFile, fileName, StringComparison.Ordinal))
+                {
+                    return s;
+                }
                 fellBackTo = QuestXConstants.AprilTag.DEFAULT_FIELD_LAYOUT_FILE;
-                await configManager.SetAprilTagFieldLayoutFileAsync(fellBackTo);
-            }
+                return s with { Detector = s.Detector with { FieldLayoutFile = fellBackTo } };
+            });
 
             await SendJsonResponse(
                 context,

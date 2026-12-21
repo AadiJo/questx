@@ -236,4 +236,14 @@ namespace QuestX.WebServer
         }
         #endregion
     }
+
+    /// <summary>
+    /// Response for log retrieval
+    /// </summary>
+    [Serializable]
+    public class LogsResponse
+    {
+        public bool success;
+        public List<LogCollector.LogEntry> logs;
+    }
 }

@@ -1,3 +1,4 @@
+using System.IO;
 using System.Threading;
 using Meta.XR;
 using QuestX.Camera;
@@ -237,9 +238,9 @@ namespace QuestX.Core
         private ITagAlongUI tagAlongUI;
 
         /// <summary>
-        /// Reference to the database manager to manage setting changes
+        /// The user's settings, saved to config.db
         /// </summary>
-        private IConfigManager configManager;
+        private SettingsStore settingsStore;
 
         /// <summary>
         /// Reference to the web server manager component
@@ -288,13 +289,16 @@ namespace QuestX.Core
 
             versionText.text = Application.version;
 
-            configManager = new ConfigManager();
-            configManager.OnRobotToQuestChanged += OnRobotToQuestChanged;
+            settingsStore = new SettingsStore(
+                Path.Combine(Application.persistentDataPath, "config.db")
+            );
+            // RobotMount.Set ignores an unchanged transform, so every change can go through.
+            settingsStore.Changed += (_, now) => OnRobotToQuestChanged(now.RobotToQuest);
 
-            networkTableConnection = new NetworkTableConnection(configManager);
+            networkTableConnection = new NetworkTableConnection(settingsStore);
 
             uiManager = new UIManager(
-                configManager,
+                settingsStore,
                 networkTableConnection,
                 teamInput,
                 ipAddressText,
@@ -317,21 +321,21 @@ namespace QuestX.Core
             // route enable/resolution changes through this single owner.
             cameraArbiter = new CameraResourceManager(cameraAccess);
 
-            // Open the SQLite connection now (without firing events) so we can read the
-            // user-selected AprilTag field layout file before constructing the
-            // AprilTagFieldLayout / AprilTagManager. Field layout is "boot only" - the
-            // value is read once at startup and changes require a restart to apply.
-            await configManager.OpenAsync();
+            // Load settings now (without raising Changed) so we can read the user-selected
+            // AprilTag field layout file before constructing the AprilTagFieldLayout /
+            // AprilTagManager. Field layout is "boot only" - the value is read once at startup
+            // and changes require a restart to apply.
+            await settingsStore.LoadAsync();
 
             var aprilTagFieldLayout = new AprilTagFieldLayout();
-            string requestedFieldLayout = await configManager.GetAprilTagFieldLayoutFileAsync();
+            string requestedFieldLayout = settingsStore.Current.Detector.FieldLayoutFile;
             string fieldLayoutPath = await FileManager.LocateFieldLayoutAsync(requestedFieldLayout);
             if (fieldLayoutPath != null)
             {
                 aprilTagFieldLayout.TryLoadFromFile(fieldLayoutPath);
             }
             aprilTagManager = new AprilTagManager(
-                configManager,
+                settingsStore,
                 cameraAccess,
                 cameraArbiter,
                 aprilTagFieldLayout,
@@ -351,12 +355,12 @@ namespace QuestX.Core
                 cameraAccess,
                 cameraArbiter,
                 networkTableConnection.CreateCameraSource("Passthrough"),
-                configManager
+                settingsStore
             );
 
             // Initialize web server manager with settings from WebServerConstants
             webServerManager = new WebServerManager(
-                configManager,
+                settingsStore,
                 networkTableConnection,
                 vioFrame,
                 vrCamera,
@@ -377,14 +381,15 @@ namespace QuestX.Core
                 vrCamera,
                 vrCameraRoot,
                 resetTransform,
-                configManager
+                settingsStore
             );
             tagAlongUI = new TagAlongUI(vrCamera, tagalongUiTransform);
 
-            // Constructed before config initialization so it receives the team number
-            mdnsResponder = new MdnsResponder(configManager);
+            // Constructed before the initial settings so it receives the team number
+            mdnsResponder = new MdnsResponder(settingsStore);
 
-            await configManager.InitializeAsync();
+            // Every subsystem has subscribed; hand each the loaded settings.
+            settingsStore.PublishInitial();
             await webServerManager.InitializeAsync();
             mdnsResponder.Start();
 
@@ -548,7 +553,7 @@ namespace QuestX.Core
                 aprilTagManager.Shutdown();
             }
             passthroughFrameSource?.Shutdown();
-            configManager.CloseAsync();
+            settingsStore?.CloseAsync();
             webServerManager?.Shutdown();
             mdnsResponder?.Dispose();
         }
