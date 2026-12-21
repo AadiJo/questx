@@ -348,7 +348,7 @@ namespace QuestX.Config
         /// The robot-to-headset transform as stored and edited: translation in meters and
         /// roll, pitch, yaw in degrees, all in the robot's WPILib frame.
         /// </summary>
-        public readonly struct RobotToQuest
+        public readonly struct RobotToQuest : IEquatable<RobotToQuest>
         {
             /// <summary>Largest accepted translation on any axis, in meters.</summary>
             public const double MaxTranslationMeters = 2.0;
@@ -413,6 +413,11 @@ namespace QuestX.Config
                 && RollDegrees == other.RollDegrees
                 && PitchDegrees == other.PitchDegrees
                 && YawDegrees == other.YawDegrees;
+
+            public override bool Equals(object obj) => obj is RobotToQuest other && Equals(other);
+
+            public override int GetHashCode() =>
+                HashCode.Combine(XMeters, YMeters, ZMeters, RollDegrees, PitchDegrees, YawDegrees);
 
             public override string ToString() =>
                 $"({XMeters:F3}, {YMeters:F3}, {ZMeters:F3}) m, "
