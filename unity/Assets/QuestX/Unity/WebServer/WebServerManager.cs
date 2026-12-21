@@ -78,7 +78,7 @@ namespace QuestX.WebServer
         private readonly INetworkTableConnection networkTableConnection;
         private readonly Transform vrCamera;
         private readonly VioReferenceFrame vioFrame;
-        private readonly IConfigManager configManager;
+        private readonly SettingsStore settings;
         private readonly LogCollector logCollector;
         private readonly CameraResourceManager cameraArbiter;
         private readonly AprilTagOverlay aprilTagOverlay;
@@ -96,7 +96,6 @@ namespace QuestX.WebServer
 
         // Cached values updated via config events
         private int cachedTeamNumber;
-        private string cachedDebugIpOverride = "";
         private string cachedRobotIpAddress = "";
 
         // App FPS is averaged over the frames since the previous status update rather than
@@ -105,7 +104,7 @@ namespace QuestX.WebServer
         private double fpsWindowStart;
 
         public WebServerManager(
-            IConfigManager configManager,
+            SettingsStore settings,
             INetworkTableConnection networkTableConnection,
             VioReferenceFrame vioFrame,
             Transform vrCamera,
@@ -119,7 +118,7 @@ namespace QuestX.WebServer
             RobotMount robotMount
         )
         {
-            this.configManager = configManager;
+            this.settings = settings;
             this.networkTableConnection = networkTableConnection;
             this.vioFrame = vioFrame;
             this.vrCamera = vrCamera;
@@ -136,9 +135,7 @@ namespace QuestX.WebServer
             streamProvider = new VideoStreamProvider(frameSource);
             passthroughFrameSource = frameSource as PassthroughFrameSource;
 
-            // Subscribe to config change events
-            configManager.OnTeamNumberChanged += OnTeamNumberChanged;
-            configManager.OnDebugIpOverrideChanged += OnDebugIpOverrideChanged;
+            settings.Changed += OnSettingsChanged;
 
             // Forward camera arbitration changes into the status provider so the web UI
             // can show "Locked by AprilTag" and the actual effective resolution.
@@ -170,31 +167,22 @@ namespace QuestX.WebServer
         #endregion
 
         #region Event Subscribers
-        private void OnTeamNumberChanged(int teamNumber)
+        /// <summary>
+        /// Caches the robot's team number and address for the status page. An IP override
+        /// reports team -1, as the setting is stored.
+        /// </summary>
+        private void OnSettingsChanged(Settings old, Settings now)
         {
-            cachedTeamNumber = teamNumber;
-            UpdateRobotIpAddress();
-        }
-
-        private void OnDebugIpOverrideChanged(string debugIpOverride)
-        {
-            cachedDebugIpOverride = debugIpOverride ?? "";
-            UpdateRobotIpAddress();
-        }
-
-        private void UpdateRobotIpAddress()
-        {
-            if (!string.IsNullOrEmpty(cachedDebugIpOverride))
+            switch (now.Robot)
             {
-                cachedRobotIpAddress = cachedDebugIpOverride;
-            }
-            else if (cachedTeamNumber > 0)
-            {
-                cachedRobotIpAddress = $"10.{cachedTeamNumber / 100}.{cachedTeamNumber % 100}.2";
-            }
-            else
-            {
-                cachedRobotIpAddress = "";
+                case RobotTarget.Team team:
+                    cachedTeamNumber = team.Number;
+                    cachedRobotIpAddress = $"10.{team.Number / 100}.{team.Number % 100}.2";
+                    break;
+                case RobotTarget.Address address:
+                    cachedTeamNumber = QuestXConstants.Network.TEAM_NUMBER_DISABLED;
+                    cachedRobotIpAddress = address.Ip;
+                    break;
             }
         }
         #endregion
@@ -224,8 +212,7 @@ namespace QuestX.WebServer
         {
             QueuedLogger.Log("Shutting down...");
 
-            configManager.OnTeamNumberChanged -= OnTeamNumberChanged;
-            configManager.OnDebugIpOverrideChanged -= OnDebugIpOverrideChanged;
+            settings.Changed -= OnSettingsChanged;
 
             if (cameraArbiter != null)
             {
@@ -407,7 +394,7 @@ namespace QuestX.WebServer
 #endif
 
             server = new ConfigServer(
-                configManager,
+                settings,
                 QuestXConstants.WebServer.SERVER_PORT,
                 QuestXConstants.WebServer.ENABLE_CORS_DEV_MODE,
                 staticPath,

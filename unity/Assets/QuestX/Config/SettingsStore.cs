@@ -367,9 +367,8 @@ namespace QuestX.Config
                 {
                     ID = RowId,
                     EnableAprilTagDetector = detector.Enabled,
-                    // The anchor-enhanced mode was never implemented; always store traditional.
-                    AprilTagDetectorMode = (int)
-                        Config.AprilTagDetectorMode.DetectionMode.TRADITIONAL,
+                    // Traditional; the anchor-enhanced mode was never implemented.
+                    AprilTagDetectorMode = 0,
                     AprilTagDetectorWidth = mode.Width,
                     AprilTagDetectorHeight = mode.Height,
                     AprilTagDetectorFramerate = mode.Framerate,

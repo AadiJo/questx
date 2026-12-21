@@ -61,7 +61,7 @@ namespace QuestX.Network
             public IPAddress Address;
         }
 
-        private readonly IConfigManager configManager;
+        private readonly SettingsStore settings;
         private readonly IPAddress multicastGroup = IPAddress.Parse(
             QuestXConstants.Mdns.MULTICAST_ADDRESS
         );
@@ -83,13 +83,13 @@ namespace QuestX.Network
         private AndroidJavaObject multicastLock;
 #endif
 
-        public MdnsResponder(IConfigManager configManager)
+        public MdnsResponder(SettingsStore settings)
         {
-            this.configManager = configManager;
+            this.settings = settings;
             multicastEndPoint = new IPEndPoint(multicastGroup, QuestXConstants.Mdns.PORT);
             snapshot = new Snapshot { Hostnames = BuildHostnames(teamNumber), Address = null };
 
-            configManager.OnTeamNumberChanged += OnTeamNumberChanged;
+            settings.Changed += OnSettingsChanged;
         }
 
         #region Properties
@@ -97,6 +97,20 @@ namespace QuestX.Network
         #endregion
 
         #region Event Subscribers
+        private void OnSettingsChanged(Settings old, Settings now)
+        {
+            if (old?.Robot == now.Robot)
+            {
+                return;
+            }
+            // An IP override has no team hostname.
+            OnTeamNumberChanged(
+                now.Robot is RobotTarget.Team team
+                    ? team.Number
+                    : QuestXConstants.Network.TEAM_NUMBER_DISABLED
+            );
+        }
+
         private void OnTeamNumberChanged(int newTeamNumber)
         {
             teamNumber = newTeamNumber;
@@ -179,7 +193,7 @@ namespace QuestX.Network
 
         public void Dispose()
         {
-            configManager.OnTeamNumberChanged -= OnTeamNumberChanged;
+            settings.Changed -= OnSettingsChanged;
 
             running = false;
             lock (socketLock)

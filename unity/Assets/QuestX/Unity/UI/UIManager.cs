@@ -28,9 +28,9 @@ namespace QuestX.UI
     {
         #region Fields
         /// <summary>
-        /// Reference to the ConfigManager to handle config changes
+        /// Settings, for the team number and auto start
         /// </summary>
-        private readonly IConfigManager configManager;
+        private readonly SettingsStore settings;
 
         /// <summary>
         /// Reference to NetworkTables connection
@@ -106,7 +106,7 @@ namespace QuestX.UI
         /// <summary>
         /// Initializes the UI manager with required UI components.
         /// </summary>
-        /// <param name="configManager">Config manager for writing config changes</param>
+        /// <param name="settings">Settings, for the team number and auto start</param>
         /// <param name="networkTableConnection">Network connection reference for updating state</param>
         /// <param name="teamInput">Input field for team number</param>
         /// <param name="ipAddressText">Text for IP address display</param>
@@ -120,7 +120,7 @@ namespace QuestX.UI
         /// <param name="teamUpdateButton">Button for updating team number</param>
         /// <param name="autoStartToggle">Button for turning auto start on/off</param>
         public UIManager(
-            IConfigManager configManager,
+            SettingsStore settings,
             INetworkTableConnection networkTableConnection,
             TMP_InputField teamInput,
             TMP_Text ipAddressText,
@@ -135,7 +135,7 @@ namespace QuestX.UI
             Toggle autoStartToggle
         )
         {
-            this.configManager = configManager;
+            this.settings = settings;
             this.networkTableConnection = networkTableConnection;
             this.teamInput = teamInput;
             this.ipAddressText = ipAddressText;
@@ -152,10 +152,7 @@ namespace QuestX.UI
             teamUpdateButton.onClick.AddListener(SetTeamNumberFromUIAsync);
             autoStartToggle.onValueChanged.AddListener(SetAutoStartValueFromUIAsync);
 
-            // Attach local methods to config event methods
-            configManager.OnTeamNumberChanged += OnTeamNumberChanged;
-            configManager.OnDebugIpOverrideChanged += OnDebugIpOverrideChanged;
-            configManager.OnEnableAutoStartOnBootChanged += OnEnableAutoStartOnBootChanged;
+            settings.Changed += OnSettingsChanged;
 
             // Attach local methods to network table event methods
             networkTableConnection.OnConnect += OnConnect;
@@ -165,7 +162,24 @@ namespace QuestX.UI
 
         #region Event Subscribers
 
-        // ConfigManager
+        // SettingsStore
+        private void OnSettingsChanged(Settings old, Settings now)
+        {
+            if (old?.Robot != now.Robot)
+            {
+                // An IP override shows team -1, as the setting is stored.
+                OnTeamNumberChanged(
+                    now.Robot is RobotTarget.Team team
+                        ? team.Number
+                        : QuestXConstants.Network.TEAM_NUMBER_DISABLED
+                );
+            }
+            if (old?.AutoStartOnBoot != now.AutoStartOnBoot)
+            {
+                OnEnableAutoStartOnBootChanged(now.AutoStartOnBoot);
+            }
+        }
+
         /// <summary>
         /// Sets the input box placeholder text with the current team number.
         /// </summary>
@@ -179,15 +193,6 @@ namespace QuestX.UI
             {
                 placeholderText.text = teamNumber.ToString();
             }
-        }
-
-        /// <summary>
-        /// Handles debug IP override changes.
-        /// </summary>
-        /// <param name="ipOverride">The new IP override value</param>
-        private void OnDebugIpOverrideChanged(string ipOverride)
-        {
-            // No handling right now
         }
 
         /// <summary>
@@ -264,8 +269,12 @@ namespace QuestX.UI
 
             try
             {
-                // Update config
-                await configManager.SetTeamNumberAsync(teamNumber);
+                int team = teamNumber;
+                await settings.UpdateAsync(s => s with { Robot = new RobotTarget.Team(team) });
+            }
+            catch (SettingsRejected e)
+            {
+                QueuedLogger.LogError(e.Message);
             }
             catch (Exception e)
             {
@@ -284,8 +293,8 @@ namespace QuestX.UI
 
             try
             {
-                // Update config
-                await configManager.SetEnableAutoStartOnBootAsync(autoStartValue);
+                bool autoStart = autoStartValue;
+                await settings.UpdateAsync(s => s with { AutoStartOnBoot = autoStart });
             }
             catch (Exception e)
             {

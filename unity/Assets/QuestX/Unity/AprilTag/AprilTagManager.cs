@@ -16,6 +16,8 @@ using QuestX.Native.PoseLib;
 using QuestX.QuestX.Geometry;
 using QuestX.Utils;
 using UnityEngine;
+// AppSettings: this class's Settings member is its detection settings.
+using AppSettings = QuestX.Config.Settings;
 using TagDetectorBackend = QuestX.Config.Config.TagDetectorBackend;
 
 namespace QuestX.QuestX.AprilTag
@@ -50,7 +52,6 @@ namespace QuestX.QuestX.AprilTag
         private readonly Func<long> captureTimestampProvider;
         private readonly PassthroughCameraAccess cameraAccess;
         private readonly CameraResourceManager cameraArbiter;
-        private readonly IConfigManager configManager;
 
         // Owned by the worker thread while it runs: created on enable before the worker starts,
         // swapped by the worker on a backend change, and disposed after the worker stops.
@@ -258,7 +259,7 @@ namespace QuestX.QuestX.AprilTag
         public AprilTagScene Scene { get; } = new AprilTagScene();
 
         public AprilTagManager(
-            IConfigManager configManager,
+            SettingsStore settingsStore,
             PassthroughCameraAccess cameraAccess,
             CameraResourceManager cameraArbiter,
             AprilTagFieldLayout aprilTagFieldLayout,
@@ -271,7 +272,6 @@ namespace QuestX.QuestX.AprilTag
             this.captureTimestampProvider =
                 captureTimestampProvider
                 ?? throw new ArgumentNullException(nameof(captureTimestampProvider));
-            this.configManager = configManager;
             this.aprilTagFieldLayout = aprilTagFieldLayout;
             this.coroutineHost = coroutineHost;
             poseLibSolver = new PoseLibSolver(aprilTagFieldLayout);
@@ -306,16 +306,7 @@ namespace QuestX.QuestX.AprilTag
                 frameSlots[i] = new FrameSlot();
             }
 
-            configManager.OnEnableAprilTagDetectorChanged += OnEnableAprilTagDetectorChanged;
-            configManager.OnAprilTagDetectorModeChanged += OnAprilTagDetectorModeChanged;
-            configManager.OnAprilTagDetectorBackendChanged += OnAprilTagDetectorBackendChanged;
-            configManager.OnPassthroughStreamModeChanged += OnOverlayStreamModeChanged;
-            configManager.OnEnablePassthroughStreamChanged += OnOverlayStreamEnabledChanged;
-            configManager.OnCameraOrientationChanged += OnCameraOrientationChanged;
-            configManager.OnEnableDebugLoggingChanged += OnEnableDebugLoggingChanged;
-            configManager.OnPreviewScaleChanged += scale => UpdatePreviewSettings(scale: scale);
-            configManager.OnEnableHighQualityStreamsChanged += enabled =>
-                UpdatePreviewSettings(highQuality: enabled);
+            settingsStore.Changed += OnSettingsChanged;
 
             // Refresh PoseLib's cached intrinsics whenever the camera arbiter changes
             // the effective resolution. Meta SDK exposes per-resolution intrinsics
@@ -453,13 +444,10 @@ namespace QuestX.QuestX.AprilTag
                     return;
                 }
 
-                // Refuse to reserve the camera at an invalid resolution. ConfigManager
-                // is supposed to fire OnAprilTagDetectorModeChanged before
-                // OnEnableAprilTagDetectorChanged at startup so currentResolution is
-                // already valid; this guard catches the case where someone toggles
-                // Enable directly via the API without a prior Mode write. A camera
-                // reservation at (0, 0) puts the underlying Android camera into a bad
-                // state and crashes libapriltag on the first frame.
+                // Refuse to reserve the camera at an invalid resolution. OnSettingsChanged
+                // applies the mode before enabling and settings never hold a zero size, so
+                // this is a last guard: a camera reservation at (0, 0) puts the underlying
+                // Android camera into a bad state and crashes libapriltag on the first frame.
                 if (currentResolution.x <= 0 || currentResolution.y <= 0)
                 {
                     QueuedLogger.LogError(
@@ -742,19 +730,10 @@ namespace QuestX.QuestX.AprilTag
             QueuedLogger.Log($"Tag detector switched to {replacement.Name}");
         }
 
-        private void OnAprilTagDetectorModeChanged(Config.Config.AprilTagDetectorMode configuration)
+        private void OnAprilTagDetectorModeChanged(DetectorMode configuration)
         {
             Overlay.Clear();
             Scene.Clear();
-            if (
-                configuration.Mode
-                == Config.Config.AprilTagDetectorMode.DetectionMode.ANCHOR_ENHANCED
-            )
-            {
-                throw new NotImplementedException(
-                    "ANCHOR_ENHANCED has not been implemented yet! Please check for a later release."
-                );
-            }
 
             // Cache the requested resolution so OnEnableAprilTagDetectorChanged(true)
             // can re-reserve at the right size, and so we can detect FPS-only changes
@@ -2216,41 +2195,67 @@ namespace QuestX.QuestX.AprilTag
             slot.BuildOverlay = Overlay.IsRequested;
         }
 
-        // ConfigManager dispatches these updates on the main thread. Capture reads atomically.
-        private void UpdatePreviewSettings(
-            int? quality = null,
-            double? intervalMs = null,
-            int? scale = null,
-            bool? highQuality = null,
-            CameraOrientation? orientation = null
-        )
+        /// <summary>
+        /// Main thread. Applies setting changes: the preview first, then the detector mode
+        /// before the backend and enable, so enabling reserves the camera at the new size.
+        /// </summary>
+        private void OnSettingsChanged(AppSettings old, AppSettings now)
+        {
+            debugLogging = now.DebugLogging;
+
+            var stream = now.Stream;
+            if (old?.Stream.Enabled != stream.Enabled)
+            {
+                OnOverlayStreamEnabledChanged(stream.Enabled);
+            }
+            UpdatePreviewSettings(stream);
+
+            var detector = now.Detector;
+            if (old?.Detector.Mode != detector.Mode)
+            {
+                OnAprilTagDetectorModeChanged(detector.Mode);
+            }
+            if (old?.Detector.Backend != detector.Backend)
+            {
+                OnAprilTagDetectorBackendChanged(detector.Backend);
+            }
+            if (old?.Detector.Enabled != detector.Enabled)
+            {
+                OnEnableAprilTagDetectorChanged(detector.Enabled);
+            }
+        }
+
+        // Main thread. Capture reads the preview settings atomically, and a new object restarts
+        // the preview, so one is published only when a preview value changes.
+        private void UpdatePreviewSettings(StreamSettings stream)
         {
             var previous = Volatile.Read(ref previewSettings);
+            int quality = Math.Clamp(stream.Mode.Quality, 1, 100);
+            double intervalMs = 1000.0 / Math.Max(1, stream.Mode.Framerate);
+            if (
+                previous.Quality == quality
+                && previous.IntervalMs == intervalMs
+                && previous.Scale == stream.PreviewScale
+                && previous.HighQuality == stream.HighQuality
+                && previous.Orientation == stream.Orientation
+            )
+            {
+                return;
+            }
             Volatile.Write(
                 ref previewSettings,
                 new PreviewSettings(
-                    quality ?? previous.Quality,
-                    intervalMs ?? previous.IntervalMs,
-                    scale ?? previous.Scale,
-                    highQuality ?? previous.HighQuality,
-                    orientation ?? previous.Orientation,
+                    quality,
+                    intervalMs,
+                    stream.PreviewScale,
+                    stream.HighQuality,
+                    stream.Orientation,
                     unchecked(previous.Version + 1)
                 )
             );
             previewEncoder.Reset();
             Overlay.Clear();
         }
-
-        private void OnOverlayStreamModeChanged(Config.Config.StreamMode mode) =>
-            UpdatePreviewSettings(
-                quality: Math.Clamp(mode.Quality, 1, 100),
-                intervalMs: 1000.0 / Math.Max(1, mode.Framerate)
-            );
-
-        private void OnEnableDebugLoggingChanged(bool enabled) => debugLogging = enabled;
-
-        private void OnCameraOrientationChanged(CameraOrientation value) =>
-            UpdatePreviewSettings(orientation: value);
 
         private void OnOverlayStreamEnabledChanged(bool enabled)
         {

@@ -165,11 +165,6 @@ namespace QuestX.Network
     {
         #region Fields
         /// <summary>
-        /// ConfigManager for reading team number and IP override
-        /// </summary>
-        private readonly IConfigManager configManager;
-
-        /// <summary>
         /// NetworkTables connection for FRC data communication
         /// </summary>
         private readonly NtInstance ntInstance;
@@ -289,9 +284,8 @@ namespace QuestX.Network
         /// Uses Protocol Buffers for efficient, versioned message serialization.
         /// This provides type safety, backward compatibility, and compact encoding.
         /// </summary>
-        public NetworkTableConnection(IConfigManager configManager)
+        public NetworkTableConnection(SettingsStore settings)
         {
-            this.configManager = configManager;
             localAddress.Changed += OnLocalAddressChanged;
 
             // Create NetworkTables instance with QuestX namespace
@@ -419,10 +413,7 @@ namespace QuestX.Network
                 }
             );
 
-            // Attach local methods to config event methods
-            configManager.OnTeamNumberChanged += OnTeamNumberChanged;
-            configManager.OnDebugIpOverrideChanged += OnDebugIpOverrideChanged;
-            configManager.OnEnableDebugLoggingChanged += OnEnableDebugLoggingChanged;
+            settings.Changed += OnSettingsChanged;
         }
 
         #region Properties
@@ -490,45 +481,47 @@ namespace QuestX.Network
         #endregion
 
         #region Event Subscribers
-        /// <summary>
-        /// Changes to team number resolution mode and triggers an asynchronous connection reset
-        /// </summary>
-        /// <param name="teamNumber">The team number to resolve</param>
-        private void OnTeamNumberChanged(int teamNumber)
+        private void OnSettingsChanged(Settings old, Settings now)
         {
-            // Skip if -1 (indicates debug IP override in use)
-            if (teamNumber.Equals(-1))
-                return;
-
-            // Standard mode: Use team number to resolve robot address
-            QueuedLogger.Log($"Setting Team number to {teamNumber}");
-            ntInstance.SetTeamNumber(teamNumber, QuestXConstants.Network.NT_SERVER_PORT);
-            teamNumberSet = true;
-            ipAddressSet = false;
+            if (old?.Robot != now.Robot)
+            {
+                OnRobotTargetChanged(now.Robot);
+            }
+            if (old?.DebugLogging != now.DebugLogging)
+            {
+                OnEnableDebugLoggingChanged(now.DebugLogging);
+            }
         }
 
         /// <summary>
-        /// Changes to direct IP override mode for debugging.
+        /// Points NetworkTables at the robot: by team number, or at a fixed IP for debugging.
+        /// Triggers an asynchronous connection reset.
         /// </summary>
-        /// <param name="ipOverride">The IP address to connect to directly</param>
-        private void OnDebugIpOverrideChanged(string ipOverride)
+        private void OnRobotTargetChanged(RobotTarget target)
         {
-            // Skip if empty (indicates team number being used)
-            if (string.IsNullOrEmpty(ipOverride))
-                return;
-
-            // Debug mode: Use direct IP address (bypasses team number resolution)
-            QueuedLogger.LogWarning(
-                $"[DEBUG MODE] Using IP Override: {ipOverride} - This should only be used for debugging!"
-            );
-            ntInstance.SetAddresses(
-                new (string addr, int port)[]
-                {
-                    (ipOverride, QuestXConstants.Network.NT_SERVER_PORT),
-                }
-            );
-            ipAddressSet = true;
-            teamNumberSet = false;
+            switch (target)
+            {
+                case RobotTarget.Team team:
+                    QueuedLogger.Log($"Setting Team number to {team.Number}");
+                    ntInstance.SetTeamNumber(team.Number, QuestXConstants.Network.NT_SERVER_PORT);
+                    teamNumberSet = true;
+                    ipAddressSet = false;
+                    break;
+                case RobotTarget.Address address:
+                    // Debug mode: Use direct IP address (bypasses team number resolution)
+                    QueuedLogger.LogWarning(
+                        $"[DEBUG MODE] Using IP Override: {address.Ip} - This should only be used for debugging!"
+                    );
+                    ntInstance.SetAddresses(
+                        new (string addr, int port)[]
+                        {
+                            (address.Ip, QuestXConstants.Network.NT_SERVER_PORT),
+                        }
+                    );
+                    ipAddressSet = true;
+                    teamNumberSet = false;
+                    break;
+            }
         }
 
         /// <summary>

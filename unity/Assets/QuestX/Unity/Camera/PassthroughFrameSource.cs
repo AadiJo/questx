@@ -63,9 +63,9 @@ namespace QuestX.Camera
         private readonly INtCameraSource cameraSource;
 
         /// <summary>
-        /// Configuration manager for settings.
+        /// Settings, for the stream's mode, quality and orientation.
         /// </summary>
-        private readonly IConfigManager configManager;
+        private readonly SettingsStore settings;
 
         /// <summary>
         /// Main thread synchronization context for marshalling Unity API calls.
@@ -234,7 +234,7 @@ namespace QuestX.Camera
                     QueuedLogger.Log(
                         $"Setting mode config to {bestMatch.Value} with quality {quality}"
                     );
-                    await configManager.SetPassthroughStreamModeAsync(
+                    await SaveStreamModeAsync(
                         new StreamMode(
                             bestMatch.Value.Width,
                             bestMatch.Value.Height,
@@ -247,7 +247,7 @@ namespace QuestX.Camera
                 {
                     // There was no suitable mode found, keep the current mode
                     var currentMode = cameraSource.Mode;
-                    await configManager.SetPassthroughStreamModeAsync(
+                    await SaveStreamModeAsync(
                         new StreamMode(
                             currentMode.Width,
                             currentMode.Height,
@@ -258,6 +258,10 @@ namespace QuestX.Camera
                 }
             }
         }
+
+        /// <summary>Saves the stream mode; the change handler then applies it.</summary>
+        private Task SaveStreamModeAsync(StreamMode mode) =>
+            settings.UpdateAsync(s => s with { Stream = s.Stream with { Mode = mode } });
 
         /// <summary>
         /// Applies video mode and compression quality changes but does not persist to config.
@@ -379,30 +383,51 @@ namespace QuestX.Camera
         /// <param name="cameraAccess">Provides access to the PassthroughCamera through Meta's SDK</param>
         /// <param name="cameraArbiter">Single owner of camera enable/resolution. PFS reserves at low priority.</param>
         /// <param name="cameraSource">The network table source that will expose this camera stream</param>
-        /// <param name="configManager">The config manager to update/querry config values</param>
+        /// <param name="settings">Settings, read and written for the stream mode</param>
         public PassthroughFrameSource(
             MonoBehaviour coroutineHost,
             PassthroughCameraAccess cameraAccess,
             CameraResourceManager cameraArbiter,
             INtCameraSource cameraSource,
-            IConfigManager configManager
+            SettingsStore settings
         )
         {
             this.coroutineHost = coroutineHost;
             this.cameraAccess = cameraAccess;
             this.cameraArbiter = cameraArbiter;
             this.cameraSource = cameraSource;
-            this.configManager = configManager;
+            this.settings = settings;
 
             // Capture main thread context for marshalling Unity API calls
             mainThreadContext = SynchronizationContext.Current;
 
-            // Attach to ConfigManager callbacks
-            configManager.OnEnablePassthroughStreamChanged += OnEnablePassthroughStreamChanged;
-            configManager.OnPassthroughStreamModeChanged += OnPassthroughStreamModeChanged;
-            configManager.OnEnableHighQualityStreamsChanged +=
-                OnEnableHighQualityPassthroughStreamChanged;
-            configManager.OnCameraOrientationChanged += OnCameraOrientationChanged;
+            settings.Changed += OnSettingsChanged;
+        }
+
+        /// <summary>
+        /// Applies stream setting changes. High quality comes first because it limits which
+        /// modes enabling may pick. Enabling applies the current mode itself, so a mode change
+        /// only needs its own handler while the stream state is unchanged.
+        /// </summary>
+        private void OnSettingsChanged(Settings old, Settings now)
+        {
+            var stream = now.Stream;
+            if (old?.Stream.HighQuality != stream.HighQuality)
+            {
+                OnEnableHighQualityPassthroughStreamChanged(stream.HighQuality);
+            }
+            if (old?.Stream.Orientation != stream.Orientation)
+            {
+                OnCameraOrientationChanged(stream.Orientation);
+            }
+            if (old?.Stream.Enabled != stream.Enabled)
+            {
+                OnEnablePassthroughStreamChanged(stream.Enabled);
+            }
+            else if (!old.Stream.Mode.Equals(stream.Mode))
+            {
+                OnPassthroughStreamModeChanged(stream.Mode);
+            }
         }
 
         /// <summary>
@@ -479,7 +504,7 @@ namespace QuestX.Camera
                         currentMode.Fps,
                         compressionQuality
                     );
-                    configManager.SetPassthroughStreamModeAsync(appliedStreamMode);
+                    _ = SaveStreamModeAsync(appliedStreamMode);
                 }
             });
         }
@@ -520,7 +545,7 @@ namespace QuestX.Camera
         /// Handles passthrough stream enable/disable config changes.
         /// </summary>
         /// <param name="enabled">Whether streaming should be enabled.</param>
-        private async void OnEnablePassthroughStreamChanged(bool enabled)
+        private void OnEnablePassthroughStreamChanged(bool enabled)
         {
             if (cameraAccess is null)
             {
@@ -580,7 +605,7 @@ namespace QuestX.Camera
                     cameraSource.SelectedModeChanged += OnSelectedModeChanged;
 
                     // Load video mode and quality from config
-                    var streamMode = await configManager.GetPassthroughStreamModeAsync();
+                    var streamMode = settings.Current.Stream.Mode;
                     compressionQuality = streamMode.Quality;
 
                     // Find best matching mode for the configured stream mode
