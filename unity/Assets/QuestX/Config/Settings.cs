@@ -174,6 +174,9 @@ namespace QuestX.Config
     );
 
     /// <summary>The camera mode the detector reserves and the limits on what it reports.</summary>
+    /// <param name="Width">Camera width in pixels.</param>
+    /// <param name="Height">Camera height in pixels.</param>
+    /// <param name="Framerate">Frames per second the detector processes.</param>
     /// <param name="IgnoredIds">Tag IDs dropped before the solve. Empty detects every tag.</param>
     /// <param name="MaxDistance">Farthest tag used, in meters.</param>
     /// <param name="MinimumNumberOfTags">Fewest tags a reported pose may use.</param>
