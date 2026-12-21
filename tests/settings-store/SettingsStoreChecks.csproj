@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <NuGetAudit>false</NuGetAudit>
+    <Nullable>annotations</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Production code, built exactly as Unity's QuestX.Portable assembly. -->
+    <ProjectReference Include="../portable/QuestX.Portable.csproj" />
+    <!-- The app before SettingsStore: checks run it against the same database file to prove old
+         databases load unchanged and new saves read back in a downgraded app. Its only Unity
+         dependency is Application.persistentDataPath, which OldApp.cs supplies. -->
+    <Compile Include="$(QuestXSource)/Unity/Config/ConfigManager.cs" Link="OldApp/ConfigManager.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="sqlite-net-pcl" Version="1.11.285" />
+  </ItemGroup>
+</Project>

@@ -19,6 +19,7 @@ on:
       - 'tests/apriltag-preview/**'
       - 'tests/native-localization/**'
       - 'tests/napa-detector/**'
+      - 'tests/settings-store/**'
       - 'native/napa/**'
       - 'unity/Assets/Plugins/napa/**'
       - 'unity/Assets/QuestX/**'
@@ -40,6 +41,7 @@ on:
       - 'tests/apriltag-preview/**'
       - 'tests/native-localization/**'
       - 'tests/napa-detector/**'
+      - 'tests/settings-store/**'
       - 'native/napa/**'
       - 'unity/Assets/Plugins/napa/**'
       - 'unity/Assets/QuestX/**'
@@ -77,6 +79,7 @@ jobs:
             tests/vio-quality
             tests/poselib-packing-checks
             tests/apriltag-preview
+            tests/settings-store
             unity/Assets/QuestX
 
       - uses: actions/setup-dotnet@v4
@@ -104,7 +107,7 @@ jobs:
       - name: Check covariance and regenerate wire fixtures with the C# encoder
         run: dotnet run --configuration Release --project tests/measurement-checks/MeasurementChecks.csproj -- --export-fixtures
 
-      - name: Check frame worker, streaming, address discovery, and solver inputs
+      - name: Check frame worker, streaming, address discovery, solver inputs, and settings
         run: |
           dotnet run --configuration Release --project tests/frame-worker/FrameWorkerChecks.csproj
           dotnet run --configuration Release --project tests/mjpeg-stream/MjpegStreamChecks.csproj
@@ -113,6 +116,7 @@ jobs:
           dotnet run --configuration Release --project tests/vio-quality/VioQualityChecks.csproj
           dotnet run --configuration Release --project tests/apriltag-preview/PreviewChecks.csproj
           dotnet run --configuration Release --project tests/poselib-packing-checks/PoseLibPackingChecks.csproj
+          dotnet run --configuration Release --project tests/settings-store/SettingsStoreChecks.csproj
 
       - name: Decode freshly generated fixtures and check the WPILib update
         working-directory: questx-lib
