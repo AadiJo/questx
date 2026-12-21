@@ -26,6 +26,8 @@ namespace QuestX.WebServer
         /// mode the camera does not offer, or an unknown field layout;
         /// <see cref="Settings.Validate"/> checks everything else after this returns.
         /// </summary>
+        /// <param name="request">The parsed request body. Null fields are left unchanged.</param>
+        /// <param name="current">The settings to change.</param>
         /// <param name="isSupportedDetectorMode">Whether the camera offers width x height at
         /// the frame rate.</param>
         /// <param name="isKnownFieldLayout">Whether a bundled or uploaded layout has this file
